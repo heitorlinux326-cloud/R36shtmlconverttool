@@ -13,7 +13,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION="1.1.1"
+VERSION="1.1.2"
 APPDIR="build/HTML2R36S.AppDir"
 OUT="dist/HTML2R36S-${VERSION}-x86_64.AppImage"
 SYS_LIB="/usr/lib/x86_64-linux-gnu"
@@ -120,24 +120,48 @@ chmod +x "$APPDIR/usr/share/html2r36s/assets/runtime-aarch64/quixjs.aarch64"
 cat > "$APPDIR/AppRun" <<'EOF'
 #!/bin/bash
 HERE="$(dirname "$(readlink -f "$0")")"
+# O mount FUSE do AppImage pode cair no meio do uso em alguns sistemas
+# ("Ponto final de transporte não está conectado" + "Erro no barramento").
+# Na primeira execução, copia o app inteiro para o cache do usuário e
+# roda de lá, sem depender do FUSE. Se a cópia falhar, roda do mount mesmo.
+if [ -z "${HTML2R36S_EXTRACTED:-}" ] && [ -n "${APPIMAGE:-}" ]; then
+  CACHE_BASE="${XDG_CACHE_HOME:-$HOME/.cache}/html2r36s"
+  DEST="$CACHE_BASE/app-__VERSION__"
+  if [ ! -x "$DEST/AppRun" ]; then
+    TMP_DEST="$CACHE_BASE/.app-__VERSION__.tmp.$$"
+    rm -rf "$TMP_DEST"
+    if mkdir -p "$TMP_DEST" && cp -a "$HERE/." "$TMP_DEST/" 2>/dev/null; then
+      rm -rf "$DEST"
+      mv "$TMP_DEST" "$DEST" 2>/dev/null || rm -rf "$TMP_DEST"
+    else
+      rm -rf "$TMP_DEST"
+    fi
+  fi
+  if [ -x "$DEST/AppRun" ]; then
+    HTML2R36S_EXTRACTED=1 exec "$DEST/AppRun" "$@"
+  fi
+fi
 export HTML2R36S_ASSETS="$HERE/usr/share/html2r36s/assets"
 export LD_LIBRARY_PATH="$HERE/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export GI_TYPELIB_PATH="$HERE/usr/lib/girepository-1.0"
 export GSETTINGS_SCHEMA_DIR="$HERE/usr/share/glib-2.0/schemas"
 export XDG_DATA_DIRS="$HERE/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
 export GDK_PIXBUF_MODULEDIR="$HERE/usr/lib/gdk-pixbuf-2.0/2.10.0/loaders"
-# cache de loaders do gdk-pixbuf (caminhos absolutos: gera 1x no cache do usuário)
+# cache de loaders do gdk-pixbuf (caminhos absolutos: um por localização
+# do app, para não apontar para um mount FUSE antigo)
 if [ -x "$HERE/usr/bin/gdk-pixbuf-query-loaders" ]; then
   CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/html2r36s"
-  if [ ! -f "$CACHE_DIR/loaders.cache" ]; then
+  LOADERS_CACHE="$CACHE_DIR/loaders-$(printf '%s' "$HERE" | cksum | cut -d' ' -f1).cache"
+  if [ ! -f "$LOADERS_CACHE" ]; then
     mkdir -p "$CACHE_DIR" 2>/dev/null && \
-      "$HERE/usr/bin/gdk-pixbuf-query-loaders" > "$CACHE_DIR/loaders.cache" 2>/dev/null
+      "$HERE/usr/bin/gdk-pixbuf-query-loaders" > "$LOADERS_CACHE" 2>/dev/null
   fi
-  [ -f "$CACHE_DIR/loaders.cache" ] && \
-    export GDK_PIXBUF_MODULE_FILE="$CACHE_DIR/loaders.cache"
+  [ -f "$LOADERS_CACHE" ] && \
+    export GDK_PIXBUF_MODULE_FILE="$LOADERS_CACHE"
 fi
 exec "$HERE/usr/bin/python3" "$HERE/usr/share/html2r36s/html2r36s.py" "$@"
 EOF
+sed -i "s/__VERSION__/$VERSION/g" "$APPDIR/AppRun"
 chmod +x "$APPDIR/AppRun"
 
 cat > "$APPDIR/html2r36s.desktop" <<EOF

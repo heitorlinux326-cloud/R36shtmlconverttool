@@ -42,7 +42,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape as xml_escape
 
 APP_NAME = "HTML2R36S"
-APP_VERSION = "1.1.1"
+APP_VERSION = "1.1.2"
 QUIXJS_VERSION = "0.7.0"
 QUIXJS_URL = (
     "https://github.com/lowlevel-1989/quixjs/releases/download/"
