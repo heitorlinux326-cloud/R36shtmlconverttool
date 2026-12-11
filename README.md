@@ -21,24 +21,27 @@ Download the AppImage from the
 then:
 
 ```bash
-chmod +x HTML2R36S-1.0.0-x86_64.AppImage
-./HTML2R36S-1.0.0-x86_64.AppImage
+chmod +x HTML2R36S-1.1.0-x86_64.AppImage
+./HTML2R36S-1.1.0-x86_64.AppImage
 ```
 
 1. Pick the **game folder**, a **.zip** (e.g. an HTML5 export from
    itch.io) or a **single .html** file.
 2. Check the compatibility report and adjust title, resolution, FPS
    (30 is more stable for heavy games), genre and controls.
-3. Click **Converter para o R36S** ("Convert for the R36S") and save the
+3. Click **Convert for the R36S** and save the
    port `.zip`.
 
 It also works from the command line:
 
 ```bash
-./HTML2R36S-1.0.0-x86_64.AppImage ~/games/my-game --fps 30 -o mygame.zip
-./HTML2R36S-1.0.0-x86_64.AppImage game.zip --analyze-only   # report only
-./HTML2R36S-1.0.0-x86_64.AppImage --help
+./HTML2R36S-1.1.0-x86_64.AppImage ~/games/my-game --fps 30 -o mygame.zip
+./HTML2R36S-1.1.0-x86_64.AppImage game.zip --analyze-only   # report only
+./HTML2R36S-1.1.0-x86_64.AppImage --help
 ```
+
+The interface is in English by default; use the language selector in
+the window header or `--lang pt` for Brazilian Portuguese.
 
 > On first launch the app installs itself into `~/.cache/html2r36s` and
 > runs from there, so it does not depend on the AppImage FUSE mount

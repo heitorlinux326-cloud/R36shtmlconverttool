@@ -42,7 +42,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape as xml_escape
 
 APP_NAME = "HTML2R36S"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 QUIXJS_VERSION = "0.7.0"
 QUIXJS_URL = (
     "https://github.com/lowlevel-1989/quixjs/releases/download/"
@@ -57,10 +57,581 @@ GENRES = [
 ]
 
 # ---------------------------------------------------------------------------
+# Internacionalização: inglês é o padrão; português com --lang pt / seletor
+# ---------------------------------------------------------------------------
+
+LANG = "en"
+
+
+def set_lang(lang):
+    global LANG
+    LANG = "pt" if str(lang or "").lower().startswith("pt") else "en"
+    return LANG
+
+
+def tr(key, **kwargs):
+    text = TR[LANG].get(key) or TR["en"][key]
+    return text.format(**kwargs) if kwargs else text
+
+
+GENRE_LABELS = {
+    "en": {g: g for g in GENRES},
+    "pt": {
+        "action": "ação", "adventure": "aventura", "arcade": "arcade",
+        "casino/card": "cassino/cartas", "fps": "fps",
+        "platformer": "plataforma", "puzzle": "quebra-cabeça",
+        "racing": "corrida", "rhythm": "ritmo", "rpg": "rpg",
+        "simulation": "simulação", "sports": "esportes",
+        "strategy": "estratégia", "visual novel": "visual novel",
+        "other": "outro",
+    },
+}
+
+TR = {
+    "en": {
+        "my_game": "My Game",
+        "mygame_slug": "mygame",
+        "not_found": "Not found: {path}",
+        "select_input": "Select a game folder, a .zip file or an .html file.",
+        "no_index": "No index.html found in that folder/zip. Select the "
+                    "game's root folder (the one containing index.html).",
+        "nwjs_note": "package.json detected: nw.js mode on "
+                     "(require('fs'), process etc.).",
+        "module_warn": "There is a <script type=\"module\">: the runtime "
+                       "may not load ES modules; if the game does not "
+                       "start, make a build without modules.",
+        "external_script": "External script ignored (no internet on the "
+                           "R36S): {src}",
+        "script_missing": "Script referenced in index.html but not "
+                          "found: {src}",
+        "no_scripts": "No scripts found in index.html — the game may be "
+                      "incomplete.",
+        "single_external_warn": "This .html references external scripts "
+                                "that will NOT be copied in single-file "
+                                "mode — select the game folder instead.",
+        "single_note": "Single .html file: only it will be copied into "
+                       "the port. If the game has other files (scripts, "
+                       "images, sounds), select the game folder instead "
+                       "of the .html.",
+        "rpgmaker_note": "{engine} detected: logical resolution "
+                         "{width}x{height} (the R36S screen scales it).",
+        "fetch_warn": "The game uses fetch(): the runtime does not "
+                      "implement fetch (local files only, via "
+                      "XMLHttpRequest). Assets loaded with fetch may fail.",
+        "webgl2_warn": "There is a reference to WebGL2: the R36S/runtime "
+                       "only has WebGL1 (OpenGL ES 2). If the game "
+                       "requires WebGL2, it will not start.",
+        "wasm_warn": "There are .wasm files: WebAssembly may not run on "
+                     "the runtime; prefer the JavaScript build of the "
+                     "game, if one exists.",
+        "mouse_warn": "The game seems to use only mouse/touch: the R36S "
+                      "has neither mouse nor touchscreen, so it may be "
+                      "unplayable.",
+        "gamepad_note": "The game uses the Gamepad API: the R36S buttons "
+                        "should work directly.",
+        "keyboard_note": "The game uses the keyboard: the automatic "
+                         "controls profile translates the R36S buttons "
+                         "into keys.",
+        "big_warn": "Large game ({size}): the R36S has 1 GB of RAM; very "
+                    "heavy games may close due to lack of memory.",
+        "hires_note": "High logical resolution ({width}x{height}) for "
+                      "the 640x480 screen: consider lowering it to "
+                      "640x480 or 640x360.",
+        "runtime_copy_fail": "Could not copy the embedded runtime "
+                             "({exc}); trying to download it…",
+        "runtime_download": "quixjs runtime not embedded; downloading "
+                            "version {version} (aarch64)…",
+        "converting": "Converting '{title}' -> port '{portname}' "
+                      "({width}x{height}, {fps} fps, controls: {controls})",
+        "game_copied": "Game copied: {count} files ({size}).",
+        "runtime_embedded": "quixjs {version} runtime (aarch64) embedded.",
+        "runtime_missing_warn": "WARNING: port generated WITHOUT the "
+                                "runtime; copy quixjs.aarch64, "
+                                "libs.aarch64/, fonts/ and licenses/ "
+                                "into the port folder.",
+        "done": "Done: {path} ({size})",
+        "install_hint": "Install by copying the zip into PortMaster's "
+                        "autoinstall folder on the R36S card and opening "
+                        "PortMaster.",
+        "save_folder_note": "Saves folder (localStorage and game files).\n",
+        "detected_title": "Detected title: {title}",
+        "engine_line": "Engine: {engine}{nwjs}",
+        "logical_res": "Logical resolution: {width}x{height}  |  "
+                       "canvas: #{canvas}",
+        "files_scripts": "Files: {count} ({size})  |  scripts: {scripts}",
+        "toml_header": "# port.toml for {title} — generated by "
+                       "HTML2R36S {version}",
+        "toml_desc": "# Describes the game to the quixjs runtime. "
+                     "You can edit it by hand.",
+        "toml_js_memory": "# the R36S has 1 GB of RAM",
+        "toml_image_scale": "# large images scaled down to fit the "
+                            "screen/RAM",
+        "toml_local_storage": "# localStorage saved to disk",
+        "toml_keys_comment": "# Actions that press keys; bind buttons "
+                             "under Controls in the game's start menu\n"
+                             "# (first run). Maximum of 8 actions.",
+        "action_up": "Up", "action_down": "Down", "action_left": "Left",
+        "action_right": "Right", "action_confirm": "Confirm",
+        "action_cancel": "Cancel", "action_z": "Action Z",
+        "action_x": "Action X",
+        "desc_default": "{title} (HTML5 game) for the R36S.",
+        "inst_text": "Ready to play: the game is already inside the "
+                     "port. Install it with PortMaster (autoinstall "
+                     "folder).",
+        "unknown_dev": "Unknown",
+        "readme_warnings_title": "Compatibility warnings",
+        "readme_auto": """| Button | Key sent |
+|---|---|
+| D-pad / left stick | Arrow keys |
+| A | Space |
+| B | X |
+| X | Z |
+| Y | C |
+| L1 / R1 | Q / E |
+| L2 / R2 | Shift / Tab |
+| Start | Enter |
+| Select | Esc |
+
+The mapping lives in `r36s-controls.js`, inside the port folder — edit it
+if the game uses other keys. Games with Gamepad API support also receive
+the buttons directly.""",
+        "readme_launcher": """The first time, open **Controls** in the game's start menu and bind a
+button to each action (Up, Down, Left, Right, Confirm, Cancel, Action Z,
+Action X). It is saved for the next runs.""",
+        "readme_gamepad": """The game uses the Gamepad API: the R36S buttons work directly, in the
+standard mapping (A/B/X/Y, D-pad, sticks, L1/R1/L2/R2, Start/Select).""",
+        "readme_template": """# {title}
+
+HTML5 game converted for the R36S with HTML2R36S. It runs on the
+[quixjs]({source}) runtime (JavaScriptCore + SDL2 + OpenGL ES 2, no
+browser), in PortMaster port format.
+
+## How to install
+
+1. Copy the `{portname}.zip` file (without extracting it) into
+   PortMaster's `autoinstall` folder on the SD card:
+   - **ArkOS / dArkOS:** `roms/tools/PortMaster/autoinstall/`
+   - **ROCKNIX / AmberELEC:** `roms/ports/PortMaster/autoinstall/`
+2. Open **PortMaster** on the R36S: it installs the port by itself.
+3. Restart the device (or refresh the game list) and open
+   **{title}** in the **Ports** menu.
+
+Manual alternative: extract the zip straight into the card's `ports/`
+folder (`{title}.sh` and the `{portname}/` folder side by side).
+
+## Controls
+
+{controls}
+
+- **Select + Start:** quit the game.
+- **Select + R2:** back to the port's start menu.
+- **Select + R1:** screenshot (the port's `screenshots/` folder).
+- **Select + L1:** magnifier (useful for small text).
+
+## Saves
+
+Stored in `ports/{portname}/gamedata/save/` (including the game's
+`localStorage`, in `localstorage.json`). Back up that folder when
+changing cards or updating the port.
+
+## Troubleshooting
+
+- Black screen or the game closes: check `ports/{portname}/log.txt`.
+- The runtime is not a full browser: `fetch()`, WebGL2, mouse/touch
+  and some audio/video formats do not work. Canvas 2D, WebGL1,
+  WebAudio (ogg/mp3/wav), Gamepad API and `localStorage` do work.
+{warnings}
+## Credits
+
+- quixjs {quixjs_version} runtime (GPL-3.0), by lowlevel-1989:
+  {source} — licenses in `licenses/`.
+- Port generated by HTML2R36S {version}.
+""",
+        "launcher_comment": "{title} — HTML game converted by HTML2R36S "
+                            "(quixjs runtime)",
+        "launcher_running": "{title}: quixjs $(cat VERSION 2>/dev/null) "
+                            "on quixjs.${{DEVICE_ARCH}} ($CFW_NAME)",
+        "launcher_missing": "Game files not found in "
+                            "ports/{portname}/gamedata (see README.md)",
+        "launcher_gptokeyb": "# quixjs reads the controller via SDL; "
+                             "gptokeyb only provides the quit shortcut\n"
+                             "# (Select + Start).",
+        "controls_js_header": """// r36s-controls.js — generated by HTML2R36S. You can edit the mapping below.
+// Translates the gamepad (standard mapping) into keyboard events, for HTML
+// games that only listen to the keyboard. Games using the Gamepad API keep
+// receiving the gamepad normally (this script blocks nothing).""",
+        "controls_js_button_keys": "// button index (standard mapping) -> key",
+        "controls_js_space": "Space",
+        "controls_js_dpad_up": "D-pad up",
+        "controls_js_dpad_down": "D-pad down",
+        "controls_js_dpad_left": "D-pad left",
+        "controls_js_dpad_right": "D-pad right",
+        "controls_js_axis": "// left stick -> arrow keys",
+        "controls_js_state": "// code -> true while pressed",
+        "controls_js_poll_comment": """      // only use the stick if that direction's D-pad is not active,
+      // to avoid a spurious keyup when releasing one of the two""",
+        "cli_desc": "Converts an HTML5 game into a PortMaster port for "
+                    "the R36S (.zip installable via autoinstall). With "
+                    "no arguments, opens the graphical interface.",
+        "cli_input": "game folder, .zip file or .html file",
+        "cli_output": "output zip (default: <port>.zip)",
+        "cli_title": "game title",
+        "cli_portname": "internal port name (lowercase)",
+        "cli_controls": "auto = buttons become keys; launcher = bind in "
+                        "the game's menu; gamepad = direct Gamepad API",
+        "cli_cover": "cover image (png/jpg)",
+        "cli_no_runtime": "do not embed the quixjs runtime in the port",
+        "cli_analyze": "only analyze and show the report",
+        "cli_lang": "interface language: en (default) or pt",
+        "error_prefix": "Error: {message}",
+        "gtk_missing": "GTK4 not available ({exc}). Install python3-gi "
+                       "and gir1.2-gtk-4.0, or use the command line "
+                       "(see --help).",
+        "no_display": "No graphical environment; use the command line "
+                      "(see --help).",
+        "window_title": "{app} — HTML games for the R36S",
+        "subtitle": "HTML5 games → PortMaster ports for the R36S",
+        "section1": "1. Select the HTML game (folder, itch.io .zip or "
+                    "single .html)",
+        "source_placeholder": "Path to the folder, .zip or .html",
+        "folder_btn": "Folder…",
+        "file_btn": "File…",
+        "hint": "Tip: you can also drag the game folder/zip onto this "
+                "window.",
+        "section2": "2. Adjust the port details",
+        "title_label": "Title:",
+        "title_placeholder": "Game name",
+        "portname_label": "Port name:",
+        "portname_placeholder": "lowercase, no spaces",
+        "width_label": "Width:",
+        "height_label": "Height:",
+        "genre_label": "Genre:",
+        "desc_label": "Description:",
+        "optional": "Optional",
+        "dev_label": "Developer:",
+        "controls_label": "Controls:",
+        "controls_auto": "Automatic: buttons become keys (recommended)",
+        "controls_launcher": "Bind buttons in the game's menu",
+        "controls_gamepad": "Direct Gamepad API (game already supports "
+                            "a controller)",
+        "scaling_label": "Image scaling:",
+        "scaling_sharp": "sharp (crisp pixel art)",
+        "scaling_smooth": "smooth",
+        "scaling_pixel": "pixel_perfect (integer multiples)",
+        "runtime_check": "Embed quixjs runtime (aarch64)",
+        "shrink_check": "Shrink large images (saves R36S RAM)",
+        "cover_label": "Cover (optional):",
+        "cover_placeholder": "png/jpg image for cover and screenshot",
+        "image_btn": "Image…",
+        "section3": "3. Save the port (PortMaster .zip)",
+        "out_placeholder": "Where to save the port .zip",
+        "save_btn": "Save as…",
+        "convert_btn": "Convert for the R36S",
+        "analyzing_log": "Analyzing the game… click Convert again once "
+                         "the report shows up.",
+        "select_first": "Select the HTML game first.",
+        "choose_out": "Choose where to save the port .zip.",
+        "port_created": "✔ Port created: {path}",
+        "install_instructions_log": "Copy the zip into PortMaster's "
+                                    "autoinstall folder on the R36S card "
+                                    "(ArkOS: "
+                                    "roms/tools/PortMaster/autoinstall/; "
+                                    "ROCKNIX/AmberELEC: "
+                                    "roms/ports/PortMaster/autoinstall/), "
+                                    "open PortMaster, then restart the "
+                                    "device.",
+        "welcome_log": "{app} {version} — converts HTML5 games into "
+                       "PortMaster ports for the R36S (quixjs "
+                       "{quixjs} runtime, aarch64).",
+        "select_to_start": "Select the game folder/zip to get started.",
+        "folder_dialog": "HTML game folder",
+        "file_dialog": "HTML game (.zip or .html)",
+        "filter_games": "HTML games",
+        "filter_all": "All files",
+        "cover_dialog": "Cover image",
+        "filter_images": "Images",
+        "save_dialog": "Save PortMaster port",
+        "language_label": "Language:",
+    },
+    "pt": {
+        "my_game": "Meu Jogo",
+        "mygame_slug": "meujogo",
+        "not_found": "Não encontrei: {path}",
+        "select_input": "Selecione uma pasta do jogo, um arquivo .zip ou "
+                        "um .html.",
+        "no_index": "Não achei nenhum index.html nessa pasta/zip. "
+                    "Selecione a pasta raiz do jogo HTML (a que contém o "
+                    "index.html).",
+        "nwjs_note": "package.json detectado: modo nw.js ligado "
+                     "(require('fs'), process etc.).",
+        "module_warn": "Há <script type=\"module\">: o runtime pode não "
+                       "carregar módulos ES; se o jogo não abrir, gere "
+                       "uma build sem módulos.",
+        "external_script": "Script externo ignorado (sem internet no "
+                           "R36S): {src}",
+        "script_missing": "Script citado no index.html mas não "
+                          "encontrado: {src}",
+        "no_scripts": "Nenhum script encontrado no index.html — o jogo "
+                      "pode estar incompleto.",
+        "single_external_warn": "Este .html referencia scripts externos "
+                                "que NÃO serão copiados no modo arquivo "
+                                "único — selecione a pasta do jogo.",
+        "single_note": "Arquivo .html único: só ele será copiado para o "
+                       "port. Se o jogo tiver outros arquivos (scripts, "
+                       "imagens, sons), selecione a pasta do jogo em vez "
+                       "do .html.",
+        "rpgmaker_note": "{engine} detectado: resolução lógica "
+                         "{width}x{height} (a tela do R36S escala).",
+        "fetch_warn": "O jogo usa fetch(): o runtime não implementa "
+                      "fetch (só arquivos locais via XMLHttpRequest). "
+                      "Assets carregados com fetch podem falhar.",
+        "webgl2_warn": "Há referência a WebGL2: o R36S/runtime só tem "
+                       "WebGL1 (OpenGL ES 2). Se o jogo exigir WebGL2, "
+                       "ele não vai abrir.",
+        "wasm_warn": "Há arquivos .wasm: WebAssembly pode não rodar no "
+                     "runtime; prefira a build JavaScript do jogo, se "
+                     "existir.",
+        "mouse_warn": "O jogo parece usar só mouse/toque: o R36S não tem "
+                      "mouse nem tela de toque, então ele pode ficar "
+                      "injogável.",
+        "gamepad_note": "O jogo usa a Gamepad API: os botões do R36S "
+                        "devem funcionar direto.",
+        "keyboard_note": "O jogo usa teclado: o perfil de controles "
+                         "automático traduz os botões do R36S para "
+                         "teclas.",
+        "big_warn": "Jogo grande ({size}): o R36S tem 1 GB de RAM; jogos "
+                    "muito pesados podem fechar por falta de memória.",
+        "hires_note": "Resolução lógica alta ({width}x{height}) para a "
+                      "tela 640x480: considere baixar para 640x480 ou "
+                      "640x360.",
+        "runtime_copy_fail": "Não consegui copiar o runtime embutido "
+                             "({exc}); tentando baixar…",
+        "runtime_download": "Runtime quixjs não embutido; baixando a "
+                            "versão {version} (aarch64)…",
+        "converting": "Convertendo '{title}' -> port '{portname}' "
+                      "({width}x{height}, {fps} fps, controles: "
+                      "{controls})",
+        "game_copied": "Jogo copiado: {count} arquivos ({size}).",
+        "runtime_embedded": "Runtime quixjs {version} (aarch64) embutido.",
+        "runtime_missing_warn": "AVISO: port gerado SEM o runtime; copie "
+                                "quixjs.aarch64, libs.aarch64/, fonts/ e "
+                                "licenses/ para a pasta do port.",
+        "done": "Pronto: {path} ({size})",
+        "install_hint": "Instale copiando o zip para a pasta autoinstall "
+                        "do PortMaster no cartão do R36S e abrindo o "
+                        "PortMaster.",
+        "save_folder_note": "Pasta de saves (localStorage e arquivos do "
+                            "jogo).\n",
+        "detected_title": "Título detectado: {title}",
+        "engine_line": "Engine: {engine}{nwjs}",
+        "logical_res": "Resolução lógica: {width}x{height}  |  canvas: "
+                       "#{canvas}",
+        "files_scripts": "Arquivos: {count} ({size})  |  scripts: "
+                         "{scripts}",
+        "toml_header": "# port.toml de {title} — gerado pelo HTML2R36S "
+                       "{version}",
+        "toml_desc": "# Descreve o jogo para o runtime quixjs. Pode "
+                     "editar à mão.",
+        "toml_js_memory": "# o R36S tem 1 GB de RAM",
+        "toml_image_scale": "# imagens grandes reduzidas p/ caber na "
+                            "tela/RAM",
+        "toml_local_storage": "# localStorage salvo em disco",
+        "toml_keys_comment": "# Ações que apertam teclas; associe os "
+                             "botões em Controls no menu inicial do jogo\n"
+                             "# (primeira vez). Máximo de 8 ações.",
+        "action_up": "Cima", "action_down": "Baixo",
+        "action_left": "Esquerda", "action_right": "Direita",
+        "action_confirm": "Confirmar", "action_cancel": "Cancelar",
+        "action_z": "Acao Z", "action_x": "Acao X",
+        "desc_default": "{title} (jogo HTML5) para o R36S.",
+        "inst_text": "Pronto para jogar: o jogo já vai dentro do port. "
+                     "Instale pelo PortMaster (pasta autoinstall).",
+        "unknown_dev": "Desconhecido",
+        "readme_warnings_title": "Avisos de compatibilidade",
+        "readme_auto": """| Botão | Tecla enviada |
+|---|---|
+| D-pad / analógico esquerdo | Setas do teclado |
+| A | Espaço |
+| B | X |
+| X | Z |
+| Y | C |
+| L1 / R1 | Q / E |
+| L2 / R2 | Shift / Tab |
+| Start | Enter |
+| Select | Esc |
+
+O mapeamento fica em `r36s-controls.js`, dentro da pasta do port — edite se
+o jogo usar outras teclas. Jogos com suporte à Gamepad API também recebem
+os botões diretamente.""",
+        "readme_launcher": """Na primeira vez, abra **Controls** no menu inicial do jogo e associe um
+botão para cada ação (Cima, Baixo, Esquerda, Direita, Confirmar, Cancelar,
+Ação Z, Ação X). Fica salvo para as próximas vezes.""",
+        "readme_gamepad": """O jogo usa a Gamepad API: os botões do R36S funcionam diretamente, no
+mapeamento padrão (A/B/X/Y, D-pad, analógicos, L1/R1/L2/R2, Start/Select).""",
+        "readme_template": """# {title}
+
+Jogo HTML5 convertido para o R36S com o HTML2R36S. Roda pelo runtime
+[quixjs]({source}) (JavaScriptCore + SDL2 + OpenGL ES 2, sem
+navegador), no formato de port do PortMaster.
+
+## Como instalar
+
+1. Copie o arquivo `{portname}.zip` (sem extrair) para a pasta
+   `autoinstall` do PortMaster no cartão SD:
+   - **ArkOS / dArkOS:** `roms/tools/PortMaster/autoinstall/`
+   - **ROCKNIX / AmberELEC:** `roms/ports/PortMaster/autoinstall/`
+2. Abra o **PortMaster** no R36S: ele instala o port sozinho.
+3. Reinicie o aparelho (ou atualize a lista de jogos) e abra
+   **{title}** no menu **Ports**.
+
+Alternativa manual: extraia o zip direto na pasta `ports/` do cartão
+(`{title}.sh` e a pasta `{portname}/` lado a lado).
+
+## Controles
+
+{controls}
+
+- **Select + Start:** sair do jogo.
+- **Select + R2:** voltar ao menu inicial do port.
+- **Select + R1:** captura de tela (pasta `screenshots/` do port).
+- **Select + L1:** lupa (útil para texto pequeno).
+
+## Saves
+
+Ficam em `ports/{portname}/gamedata/save/` (incluindo o `localStorage`
+do jogo, em `localstorage.json`). Faça backup dessa pasta ao trocar de
+cartão ou atualizar o port.
+
+## Problemas
+
+- Tela preta ou o jogo fecha: veja `ports/{portname}/log.txt`.
+- O runtime não é um navegador completo: `fetch()`, WebGL2, mouse/toque
+  e alguns formatos de áudio/vídeo não funcionam. Canvas 2D, WebGL1,
+  WebAudio (ogg/mp3/wav), Gamepad API e `localStorage` funcionam.
+{warnings}
+## Créditos
+
+- Runtime quixjs {quixjs_version} (GPL-3.0), de lowlevel-1989:
+  {source} — licenças em `licenses/`.
+- Port gerado pelo HTML2R36S {version}.
+""",
+        "launcher_comment": "{title} — jogo HTML convertido pelo "
+                            "HTML2R36S (runtime quixjs)",
+        "launcher_running": "{title}: quixjs $(cat VERSION 2>/dev/null) "
+                            "em quixjs.${{DEVICE_ARCH}} ($CFW_NAME)",
+        "launcher_missing": "Arquivos do jogo nao encontrados em "
+                            "ports/{portname}/gamedata (veja README.md)",
+        "launcher_gptokeyb": "# O quixjs le o controle via SDL; o "
+                             "gptokeyb so fornece o atalho de saida\n"
+                             "# (Select + Start).",
+        "controls_js_header": """// r36s-controls.js — gerado pelo HTML2R36S. Pode editar o mapeamento abaixo.
+// Traduz o gamepad (mapeamento padrão) para eventos de teclado, para jogos
+// HTML que só escutam o teclado. Jogos que usam a Gamepad API continuam
+// recebendo o gamepad normalmente (este script não bloqueia nada).""",
+        "controls_js_button_keys": "// índice do botão (standard "
+                                   "mapping) -> tecla",
+        "controls_js_space": "Espaço",
+        "controls_js_dpad_up": "D-pad cima",
+        "controls_js_dpad_down": "D-pad baixo",
+        "controls_js_dpad_left": "D-pad esquerda",
+        "controls_js_dpad_right": "D-pad direita",
+        "controls_js_axis": "// analógico esquerdo -> setas",
+        "controls_js_state": "// code -> true enquanto pressionado",
+        "controls_js_poll_comment": """      // só usa o analógico se o D-pad daquela direção não estiver ativo,
+      // para não gerar keyup espúrio ao soltar um dos dois""",
+        "cli_desc": "Converte um jogo HTML5 para o formato PortMaster "
+                    "do R36S (.zip instalável pelo autoinstall). Sem "
+                    "argumentos, abre a interface gráfica.",
+        "cli_input": "pasta do jogo, arquivo .zip ou .html",
+        "cli_output": "zip de saída (padrão: <port>.zip)",
+        "cli_title": "título do jogo",
+        "cli_portname": "nome interno do port (minúsculas)",
+        "cli_controls": "auto = botões viram teclas; launcher = mapear "
+                        "no menu do jogo; gamepad = Gamepad API direto",
+        "cli_cover": "imagem de capa (png/jpg)",
+        "cli_no_runtime": "não embutir o runtime quixjs no port",
+        "cli_analyze": "só analisa e mostra o relatório",
+        "cli_lang": "idioma da interface: en (padrão) ou pt",
+        "error_prefix": "Erro: {message}",
+        "gtk_missing": "GTK4 não disponível ({exc}). Instale "
+                       "python3-gi e gir1.2-gtk-4.0, ou use a linha de "
+                       "comando (veja --help).",
+        "no_display": "Sem ambiente gráfico; use a linha de comando "
+                      "(veja --help).",
+        "window_title": "{app} — Jogos HTML para o R36S",
+        "subtitle": "Jogos HTML5 → ports do PortMaster para o R36S",
+        "section1": "1. Selecione o jogo HTML (pasta, .zip do itch.io "
+                    "ou .html único)",
+        "source_placeholder": "Caminho da pasta, do .zip ou do .html",
+        "folder_btn": "Pasta…",
+        "file_btn": "Arquivo…",
+        "hint": "Dica: você também pode arrastar a pasta/zip do jogo "
+                "para esta janela.",
+        "section2": "2. Ajuste os dados do port",
+        "title_label": "Título:",
+        "title_placeholder": "Nome do jogo",
+        "portname_label": "Nome do port:",
+        "portname_placeholder": "minúsculas, sem espaços",
+        "width_label": "Largura:",
+        "height_label": "Altura:",
+        "genre_label": "Gênero:",
+        "desc_label": "Descrição:",
+        "optional": "Opcional",
+        "dev_label": "Desenvolvedor:",
+        "controls_label": "Controles:",
+        "controls_auto": "Automático: botões viram teclas (recomendado)",
+        "controls_launcher": "Mapear botões no menu do jogo",
+        "controls_gamepad": "Gamepad API direto (jogo já suporta "
+                            "controle)",
+        "scaling_label": "Escala da imagem:",
+        "scaling_sharp": "sharp (pixel art nítida)",
+        "scaling_smooth": "smooth (suave)",
+        "scaling_pixel": "pixel_perfect (múltiplos inteiros)",
+        "runtime_check": "Embutir runtime quixjs (aarch64)",
+        "shrink_check": "Reduzir imagens grandes (economiza RAM do "
+                        "R36S)",
+        "cover_label": "Capa (opcional):",
+        "cover_placeholder": "Imagem png/jpg para capa e screenshot",
+        "image_btn": "Imagem…",
+        "section3": "3. Salve o port (.zip do PortMaster)",
+        "out_placeholder": "Onde salvar o .zip do port",
+        "save_btn": "Salvar como…",
+        "convert_btn": "Converter para o R36S",
+        "analyzing_log": "Analisando o jogo… clique em Converter de "
+                         "novo quando o relatório aparecer.",
+        "select_first": "Selecione primeiro o jogo HTML.",
+        "choose_out": "Escolha onde salvar o .zip do port.",
+        "port_created": "✔ Port criado: {path}",
+        "install_instructions_log": "Copie o zip para a pasta "
+                                    "autoinstall do PortMaster no "
+                                    "cartão do R36S (ArkOS: "
+                                    "roms/tools/PortMaster/autoinstall/; "
+                                    "ROCKNIX/AmberELEC: "
+                                    "roms/ports/PortMaster/autoinstall/), "
+                                    "abra o PortMaster e depois "
+                                    "reinicie o aparelho.",
+        "welcome_log": "{app} {version} — converte jogos HTML5 para "
+                       "ports do PortMaster do R36S (runtime quixjs "
+                       "{quixjs}, aarch64).",
+        "select_to_start": "Selecione a pasta/zip do jogo para começar.",
+        "folder_dialog": "Pasta do jogo HTML",
+        "file_dialog": "Jogo HTML (.zip ou .html)",
+        "filter_games": "Jogos HTML",
+        "filter_all": "Todos os arquivos",
+        "cover_dialog": "Imagem de capa",
+        "filter_images": "Imagens",
+        "save_dialog": "Salvar port do PortMaster",
+        "language_label": "Idioma:",
+    },
+}
+
+# ---------------------------------------------------------------------------
 # Utilidades
 # ---------------------------------------------------------------------------
 
-def slugify(text, fallback="meujogo"):
+def slugify(text, fallback=None):
+    if fallback is None:
+        fallback = tr("mygame_slug")
     """Nome de port válido no PortMaster: [a-z0-9] + [a-z0-9._], minúsculo."""
     text = unicodedata.normalize("NFKD", text or "")
     text = "".join(c for c in text if not unicodedata.combining(c))
@@ -71,7 +642,9 @@ def slugify(text, fallback="meujogo"):
     return text[:40]
 
 
-def safe_title(text, fallback="Meu Jogo"):
+def safe_title(text, fallback=None):
+    if fallback is None:
+        fallback = tr("my_game")
     text = re.sub(r'[\\/:*?"<>|]', "", (text or "")).strip()
     text = re.sub(r"\s+", " ", text)
     return text[:60] or fallback
@@ -143,7 +716,7 @@ class GameInfo:
     root: Path                   # pasta raiz do jogo (extraída, se zip)
     index_rel: str               # index.html relativo à raiz (posix)
     game_dir: str                # pasta do index relativa à raiz ("" ou "www")
-    title: str = "Meu Jogo"
+    title: str = "My Game"
     canvas_id: str = "canvas"
     width: int = 640
     height: int = 480
@@ -321,7 +894,7 @@ def analyze_game(source):
     """Analisa uma pasta, um .zip ou um .html e devolve um GameInfo."""
     source = Path(source).expanduser()
     if not source.exists():
-        raise FileNotFoundError(f"Não encontrei: {source}")
+        raise FileNotFoundError(tr("not_found", path=source))
 
     tmpdir = None
     single_html = None
@@ -333,16 +906,14 @@ def analyze_game(source):
     elif source.is_dir():
         root = source
     else:
-        raise ValueError("Selecione uma pasta do jogo, um arquivo .zip ou um .html.")
+        raise ValueError(tr("select_input"))
 
     if single_html:
         index_rel = Path(single_html)
     else:
         index_rel = _find_index(root)
         if index_rel is None:
-            raise ValueError(
-                "Não achei nenhum index.html nessa pasta/zip. "
-                "Selecione a pasta raiz do jogo HTML (a que contém o index.html).")
+            raise ValueError(tr("no_index"))
 
     game_dir = index_rel.parent.as_posix()
     if game_dir == ".":
@@ -368,8 +939,7 @@ def analyze_game(source):
             break
     if pkg.get("main") or pkg.get("window"):
         info.nwjs = True
-        info.notes.append("package.json detectado: modo nw.js ligado "
-                          "(require('fs'), process etc.).")
+        info.notes.append(tr("nwjs_note"))
 
     title = parser.title.strip()
     if not title and isinstance(pkg.get("window"), dict):
@@ -400,9 +970,7 @@ def analyze_game(source):
     inline_n = 0
     for kind, value in parser.scripts:
         if kind == "module":
-            info.warnings.append(
-                "Há <script type=\"module\">: o runtime pode não carregar "
-                "módulos ES; se o jogo não abrir, gere uma build sem módulos.")
+            info.warnings.append(tr("module_warn"))
             continue
         if kind == "inline":
             name = f"__html2r36s_inline_{inline_n}.js"
@@ -412,24 +980,21 @@ def analyze_game(source):
             continue
         src = value.split("?")[0].split("#")[0]
         if src.startswith(("http://", "https://", "//")):
-            info.warnings.append(f"Script externo ignorado (sem internet no R36S): {src}")
+            info.warnings.append(tr("external_script", src=src))
             continue
         rel = os.path.normpath(os.path.join(game_dir, src)).replace(os.sep, "/")
         # caminho relativo ao game_dir, como o quixjs espera
         rel_from_game = os.path.relpath(rel, game_dir or ".").replace(os.sep, "/")
         if not (root / rel).is_file():
-            info.warnings.append(f"Script citado no index.html mas não encontrado: {src}")
+            info.warnings.append(tr("script_missing", src=src))
             continue
         info.scripts.append(rel_from_game)
 
     if not info.scripts:
-        info.warnings.append("Nenhum script encontrado no index.html — "
-                             "o jogo pode estar incompleto.")
+        info.warnings.append(tr("no_scripts"))
     if info.single_file and any(not s.startswith("__html2r36s_inline_")
                                 for s in info.scripts):
-        info.warnings.append(
-            "Este .html referencia scripts externos que NÃO serão copiados "
-            "no modo arquivo único — selecione a pasta do jogo.")
+        info.warnings.append(tr("single_external_warn"))
 
     # fontes @font-face
     css_texts = [(css, index_path.parent) for css in parser.inline_css]
@@ -456,8 +1021,8 @@ def analyze_game(source):
         info.nwjs = True
         if info.width == 640 and info.height == 480:
             info.width, info.height = (816, 624) if info.engine == "rpgmaker-mv" else (1280, 720)
-        info.notes.append(f"{info.engine.upper()} detectado: resolução lógica "
-                          f"{info.width}x{info.height} (a tela do R36S escala).")
+        info.notes.append(tr("rpgmaker_note", engine=info.engine.upper(),
+                             width=info.width, height=info.height))
 
     # inventário + varredura de compatibilidade
     total = 0
@@ -467,10 +1032,7 @@ def analyze_game(source):
     keyboard_hint = False
     gamepad_hint = False
     if info.single_file:
-        info.notes.append(
-            "Arquivo .html único: só ele será copiado para o port. Se o jogo "
-            "tiver outros arquivos (scripts, imagens, sons), selecione a "
-            "pasta do jogo em vez do .html.")
+        info.notes.append(tr("single_note"))
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [d for d in dirnames if d not in ("__MACOSX", ".git")]
         for name in filenames:
@@ -505,35 +1067,22 @@ def analyze_game(source):
     info.total_size = total
 
     if scan_hits["fetch("]:
-        info.warnings.append(
-            "O jogo usa fetch(): o runtime não implementa fetch (só arquivos "
-            "locais via XMLHttpRequest). Assets carregados com fetch podem falhar.")
+        info.warnings.append(tr("fetch_warn"))
     if scan_hits["webgl2"]:
-        info.warnings.append(
-            "Há referência a WebGL2: o R36S/runtime só tem WebGL1 (OpenGL ES 2). "
-            "Se o jogo exigir WebGL2, ele não vai abrir.")
+        info.warnings.append(tr("webgl2_warn"))
     if scan_hits["wasm"]:
-        info.warnings.append(
-            "Há arquivos .wasm: WebAssembly pode não rodar no runtime; "
-            "prefira a build JavaScript do jogo, se existir.")
+        info.warnings.append(tr("wasm_warn"))
     if mouse_only_hint and not keyboard_hint and not gamepad_hint:
-        info.warnings.append(
-            "O jogo parece usar só mouse/toque: o R36S não tem mouse nem tela "
-            "de toque, então ele pode ficar injogável.")
+        info.warnings.append(tr("mouse_warn"))
     if gamepad_hint:
-        info.notes.append("O jogo usa a Gamepad API: os botões do R36S devem "
-                          "funcionar direto.")
+        info.notes.append(tr("gamepad_note"))
     elif keyboard_hint:
-        info.notes.append("O jogo usa teclado: o perfil de controles automático "
-                          "traduz os botões do R36S para teclas.")
+        info.notes.append(tr("keyboard_note"))
     if total > 250 * 1024 * 1024:
-        info.warnings.append(
-            f"Jogo grande ({human_size(total)}): o R36S tem 1 GB de RAM; "
-            "jogos muito pesados podem fechar por falta de memória.")
+        info.warnings.append(tr("big_warn", size=human_size(total)))
     if info.width > 1280 or info.height > 720:
-        info.notes.append(
-            f"Resolução lógica alta ({info.width}x{info.height}) para a tela "
-            "640x480: considere baixar para 640x480 ou 640x360.")
+        info.notes.append(tr("hires_note", width=info.width,
+                             height=info.height))
 
     return info
 
@@ -542,18 +1091,28 @@ def analyze_game(source):
 # Shim de controles: botões do R36S -> teclas (para jogos de teclado)
 # ---------------------------------------------------------------------------
 
-CONTROLS_JS = r"""// r36s-controls.js — gerado pelo HTML2R36S. Pode editar o mapeamento abaixo.
-// Traduz o gamepad (mapeamento padrão) para eventos de teclado, para jogos
-// HTML que só escutam o teclado. Jogos que usam a Gamepad API continuam
-// recebendo o gamepad normalmente (este script não bloqueia nada).
+def controls_js():
+    return tr("controls_js_header") + "\n" + _CONTROLS_JS_BODY.replace(
+        "@BUTTON_KEYS@", tr("controls_js_button_keys")).replace(
+        "@SPACE@", tr("controls_js_space")).replace(
+        "@DPAD_UP@", tr("controls_js_dpad_up")).replace(
+        "@DPAD_DOWN@", tr("controls_js_dpad_down")).replace(
+        "@DPAD_LEFT@", tr("controls_js_dpad_left")).replace(
+        "@DPAD_RIGHT@", tr("controls_js_dpad_right")).replace(
+        "@AXIS@", tr("controls_js_axis")).replace(
+        "@STATE@", tr("controls_js_state")).replace(
+        "@POLL@", tr("controls_js_poll_comment"))
+
+
+_CONTROLS_JS_BODY = r"""
 (function () {
   "use strict";
   if (window.__r36sControls) return;
   window.__r36sControls = true;
 
-  // índice do botão (standard mapping) -> tecla
+  @BUTTON_KEYS@
   var BUTTON_KEYS = {
-    0:  { key: " ",         code: "Space",      keyCode: 32 },  // A  -> Espaço
+    0:  { key: " ",         code: "Space",      keyCode: 32 },  // A  -> @SPACE@
     1:  { key: "x",         code: "KeyX",       keyCode: 88 },  // B  -> X
     2:  { key: "z",         code: "KeyZ",       keyCode: 90 },  // X  -> Z
     3:  { key: "c",         code: "KeyC",       keyCode: 67 },  // Y  -> C
@@ -563,18 +1122,18 @@ CONTROLS_JS = r"""// r36s-controls.js — gerado pelo HTML2R36S. Pode editar o m
     7:  { key: "Tab",       code: "Tab",        keyCode: 9 },   // R2 -> Tab
     8:  { key: "Escape",    code: "Escape",     keyCode: 27 },  // Select -> Esc
     9:  { key: "Enter",     code: "Enter",      keyCode: 13 },  // Start -> Enter
-    12: { key: "ArrowUp",   code: "ArrowUp",    keyCode: 38 },  // D-pad cima
-    13: { key: "ArrowDown", code: "ArrowDown",  keyCode: 40 },  // D-pad baixo
-    14: { key: "ArrowLeft", code: "ArrowLeft",  keyCode: 37 },  // D-pad esquerda
-    15: { key: "ArrowRight",code: "ArrowRight", keyCode: 39 }   // D-pad direita
+    12: { key: "ArrowUp",   code: "ArrowUp",    keyCode: 38 },  // @DPAD_UP@
+    13: { key: "ArrowDown", code: "ArrowDown",  keyCode: 40 },  // @DPAD_DOWN@
+    14: { key: "ArrowLeft", code: "ArrowLeft",  keyCode: 37 },  // @DPAD_LEFT@
+    15: { key: "ArrowRight",code: "ArrowRight", keyCode: 39 }   // @DPAD_RIGHT@
   };
-  // analógico esquerdo -> setas
+  @AXIS@
   var AXIS_KEYS = {
     up:    BUTTON_KEYS[12], down: BUTTON_KEYS[13],
     left:  BUTTON_KEYS[14], right: BUTTON_KEYS[15]
   };
   var DEADZONE = 0.45;
-  var state = {};   // code -> true enquanto pressionado
+  var state = {};   @STATE@
 
   function send(type, k) {
     var ev;
@@ -610,8 +1169,7 @@ CONTROLS_JS = r"""// r36s-controls.js — gerado pelo HTML2R36S. Pode editar o m
         setKey(BUTTON_KEYS[idx], !!(b && (b.pressed || b.value > 0.5)));
       }
       var ax = pad.axes[0] || 0, ay = pad.axes[1] || 0;
-      // só usa o analógico se o D-pad daquela direção não estiver ativo,
-      // para não gerar keyup espúrio ao soltar um dos dois
+@POLL@
       var dpad = function (i) { var b = pad.buttons[i]; return !!(b && b.pressed); };
       if (!dpad(14)) setKey(AXIS_KEYS.left, ax < -DEADZONE);
       if (!dpad(15)) setKey(AXIS_KEYS.right, ax > DEADZONE);
@@ -697,9 +1255,8 @@ def ensure_runtime(log=lambda msg: None):
             tmp.rename(runtime)
             return runtime
         except OSError as exc:
-            log(f"Não consegui copiar o runtime embutido ({exc}); "
-                "tentando baixar…")
-    log(f"Runtime quixjs não embutido; baixando a versão {QUIXJS_VERSION} (aarch64)…")
+            log(tr("runtime_copy_fail", exc=exc))
+    log(tr("runtime_download", version=QUIXJS_VERSION))
     cache.mkdir(parents=True, exist_ok=True)
     tar_path = cache / f"quixjs-{QUIXJS_VERSION}-linux-aarch64.tar.gz"
     req = urllib.request.Request(QUIXJS_URL, headers={"User-Agent": APP_NAME})
@@ -732,6 +1289,10 @@ class ConvertOptions:
 
 def _launcher_script(title, portname, index_rel):
     # Mesmo esqueleto dos ports quixjs oficiais do PortMaster.
+    launcher_comment = tr("launcher_comment", title=title)
+    launcher_running = tr("launcher_running", title=title)
+    launcher_missing = tr("launcher_missing", portname=portname)
+    launcher_gptokeyb = tr("launcher_gptokeyb")
     return f"""#!/bin/bash
 
 XDG_DATA_HOME=${{XDG_DATA_HOME:-$HOME/.local/share}}
@@ -750,14 +1311,14 @@ source $controlfolder/control.txt
 [ -f "${{controlfolder}}/mod_${{CFW_NAME}}.txt" ] && source "${{controlfolder}}/mod_${{CFW_NAME}}.txt"
 get_controls
 
-# {title} — jogo HTML convertido pelo HTML2R36S (runtime quixjs)
+# {launcher_comment}
 
 GAMEDIR=/$directory/ports/{portname}
 cd $GAMEDIR
 
 > "$GAMEDIR/log.txt" && exec > >(tee "$GAMEDIR/log.txt") 2>&1
 
-echo "{title}: quixjs $(cat VERSION 2>/dev/null) em quixjs.${{DEVICE_ARCH}} ($CFW_NAME)"
+echo "{launcher_running}"
 $controlfolder/device_info.txt 2> /dev/null
 $ESUDO chmod +x "$GAMEDIR/quixjs.${{DEVICE_ARCH}}"
 
@@ -765,14 +1326,13 @@ export QUIXJS_FONT="$GAMEDIR/fonts/DejaVuSans-Bold.ttf"
 export LD_LIBRARY_PATH="$GAMEDIR/libs.${{DEVICE_ARCH}}:$LD_LIBRARY_PATH"
 
 if [ ! -f "$GAMEDIR/gamedata/{index_rel}" ]; then
-  pm_message "Arquivos do jogo nao encontrados em ports/{portname}/gamedata (veja README.md)"
+  pm_message "{launcher_missing}"
   sleep 8
   pm_finish
   exit 1
 fi
 
-# O quixjs le o controle via SDL; o gptokeyb so fornece o atalho de saida
-# (Select + Start).
+{launcher_gptokeyb}
 export SDL_GAMECONTROLLERCONFIG="$sdl_controllerconfig"
 export HOTKEY="${{HOTKEY:-guide}}"
 if [ -n "$GPTOKEYB2" ]; then
@@ -816,15 +1376,15 @@ def _port_toml(info, opts, title, portname):
             includes = includes[1:]
 
     lines = [
-        f"# port.toml de {title} — gerado pelo HTML2R36S {APP_VERSION}",
-        "# Descreve o jogo para o runtime quixjs. Pode editar à mão.",
+        tr("toml_header", title=title, version=APP_VERSION),
+        tr("toml_desc"),
         "",
         "[engine]",
         f"name = {toml_str(info.engine)}",
         f"nwjs = {'true' if info.nwjs else 'false'}",
         f"fps = {opts.fps}",
         f"scaling = {toml_str(opts.scaling)}",
-        "js_memory = 128        # o R36S tem 1 GB de RAM",
+        f"js_memory = 128        {tr('toml_js_memory')}",
         "low_memory_mb = 96",
         "texture_budget = 64",
     ]
@@ -838,13 +1398,13 @@ def _port_toml(info, opts, title, portname):
         f"id = {toml_str(portname)}",
         'rom = "gamedata"',
         f"game_dir = {toml_str(info.game_dir)}",
-        'language = "pt-BR"',
+        'language = "%s"' % ("en" if LANG == "en" else "pt-BR"),
         f"width = {opts.width}",
         f"height = {opts.height}",
     ]
     if opts.shrink_images:
         lines += [
-            'image_scale = "auto"   # imagens grandes reduzidas p/ caber na tela/RAM',
+            f'image_scale = "auto"   {tr("toml_image_scale")}', 
             'image_scale_dirs = [""]',
             "image_scale_min = 512",
         ]
@@ -870,7 +1430,7 @@ def _port_toml(info, opts, title, portname):
         "[saves]",
         'dir = "save"                       # gamedata/save/',
         'files = ["localstorage.json", "*.rpgsave", "*.rmmzsave"]',
-        'local_storage = "localstorage.json"  # localStorage salvo em disco',
+        f'local_storage = "localstorage.json"  {tr("toml_local_storage")}', 
         "",
         "[controls]",
         "gamepad = true",
@@ -879,17 +1439,16 @@ def _port_toml(info, opts, title, portname):
     if opts.controls == "launcher":
         lines += [
             "",
-            "# Ações que apertam teclas; associe os botões em Controls no menu",
-            "# inicial do jogo (primeira vez). Máximo de 8 ações.",
+            tr("toml_keys_comment"),
             "[controls.keys]",
-            '"Cima" = "ArrowUp"',
-            '"Baixo" = "ArrowDown"',
-            '"Esquerda" = "ArrowLeft"',
-            '"Direita" = "ArrowRight"',
-            '"Confirmar" = "Enter"',
-            '"Cancelar" = "Escape"',
-            '"Acao Z" = "Z"',
-            '"Acao X" = "X"',
+            f'"{tr("action_up")}" = "ArrowUp"',
+            f'"{tr("action_down")}" = "ArrowDown"',
+            f'"{tr("action_left")}" = "ArrowLeft"',
+            f'"{tr("action_right")}" = "ArrowRight"',
+            f'"{tr("action_confirm")}" = "Enter"',
+            f'"{tr("action_cancel")}" = "Escape"',
+            f'"{tr("action_z")}" = "Z"',
+            f'"{tr("action_x")}" = "X"', 
         ]
     if info.elements:
         lines += ["", "[html]", "elements = ["]
@@ -912,10 +1471,9 @@ def _port_json(title, portname, opts, cover_name):
         "attr": {
             "title": title,
             "porter": [opts.porter or "HTML2R36S"],
-            "desc": opts.description or f"{title} (jogo HTML5) para o R36S.",
+            "desc": opts.description or tr("desc_default", title=title),
             "desc_md": None,
-            "inst": "Pronto para jogar: o jogo já vai dentro do port. "
-                    "Instale pelo PortMaster (pasta autoinstall).",
+            "inst": tr("inst_text"),
             "inst_md": None,
             "genres": [opts.genre],
             "image": {
@@ -943,9 +1501,9 @@ def _gameinfo_xml(title, portname, opts, cover_name):
   <game>
     <path>./{xml_escape(title)}.sh</path>
     <name>{xml_escape(title)}</name>
-    <desc>{xml_escape(opts.description or (title + ' (jogo HTML5) para o R36S.'))}</desc>
-    <developer>{xml_escape(opts.developer or 'Desconhecido')}</developer>
-    <publisher>{xml_escape(opts.developer or 'Desconhecido')}</publisher>
+    <desc>{xml_escape(opts.description or tr('desc_default', title=title))}</desc>
+    <developer>{xml_escape(opts.developer or tr('unknown_dev'))}</developer>
+    <publisher>{xml_escape(opts.developer or tr('unknown_dev'))}</publisher>
     <genre>{xml_escape(genre)}</genre>
     <image>./{portname}/{cover_name}</image>
     <thumbnail>./{portname}/screenshot.png</thumbnail>
@@ -955,80 +1513,16 @@ def _gameinfo_xml(title, portname, opts, cover_name):
 
 
 def _readme_md(info, opts, title, portname):
-    controls_txt = {
-        "auto": """| Botão | Tecla enviada |
-|---|---|
-| D-pad / analógico esquerdo | Setas do teclado |
-| A | Espaço |
-| B | X |
-| X | Z |
-| Y | C |
-| L1 / R1 | Q / E |
-| L2 / R2 | Shift / Tab |
-| Start | Enter |
-| Select | Esc |
-
-O mapeamento fica em `r36s-controls.js`, dentro da pasta do port — edite se
-o jogo usar outras teclas. Jogos com suporte à Gamepad API também recebem
-os botões diretamente.""",
-        "launcher": """Na primeira vez, abra **Controls** no menu inicial do jogo e associe um
-botão para cada ação (Cima, Baixo, Esquerda, Direita, Confirmar, Cancelar,
-Ação Z, Ação X). Fica salvo para as próximas vezes.""",
-        "gamepad": """O jogo usa a Gamepad API: os botões do R36S funcionam diretamente, no
-mapeamento padrão (A/B/X/Y, D-pad, analógicos, L1/R1/L2/R2, Start/Select).""",
-    }[opts.controls]
+    controls_txt = tr({"auto": "readme_auto", "launcher": "readme_launcher",
+                       "gamepad": "readme_gamepad"}[opts.controls])
     warnings = ""
     if info.warnings:
-        warnings = "\n## Avisos de compatibilidade\n\n" + "\n".join(
-            f"- {w}" for w in info.warnings) + "\n"
-    return f"""# {title}
-
-Jogo HTML5 convertido para o R36S com o HTML2R36S. Roda pelo runtime
-[quixjs]({QUIXJS_SOURCE}) (JavaScriptCore + SDL2 + OpenGL ES 2, sem
-navegador), no formato de port do PortMaster.
-
-## Como instalar
-
-1. Copie o arquivo `{portname}.zip` (sem extrair) para a pasta
-   `autoinstall` do PortMaster no cartão SD:
-   - **ArkOS / dArkOS:** `roms/tools/PortMaster/autoinstall/`
-   - **ROCKNIX / AmberELEC:** `roms/ports/PortMaster/autoinstall/`
-2. Abra o **PortMaster** no R36S: ele instala o port sozinho.
-3. Reinicie o aparelho (ou atualize a lista de jogos) e abra
-   **{title}** no menu **Ports**.
-
-Alternativa manual: extraia o zip direto na pasta `ports/` do cartão
-(`{title}.sh` e a pasta `{portname}/` lado a lado).
-
-## Controles
-
-{controls_txt}
-
-- **Select + Start:** sair do jogo.
-- **Select + R2:** voltar ao menu inicial do port.
-- **Select + R1:** captura de tela (pasta `screenshots/` do port).
-- **Select + L1:** lupa (útil para texto pequeno).
-
-## Saves
-
-Ficam em `ports/{portname}/gamedata/save/` (incluindo o `localStorage`
-do jogo, em `localstorage.json`). Faça backup dessa pasta ao trocar de
-cartão ou atualizar o port.
-
-## Problemas
-
-- Tela preta ou o jogo fecha: veja `ports/{portname}/log.txt`.
-- O runtime não é um navegador completo: `fetch()`, WebGL2, mouse/toque
-  e alguns formatos de áudio/vídeo não funcionam. Canvas 2D, WebGL1,
-  WebAudio (ogg/mp3/wav), Gamepad API e `localStorage` funcionam.
-{warnings}
-## Créditos
-
-- Runtime quixjs {QUIXJS_VERSION} (GPL-3.0), de lowlevel-1989:
-  {QUIXJS_SOURCE} — licenças em `licenses/`.
-- Port gerado pelo HTML2R36S {APP_VERSION}.
-"""
-
+        warnings = ("\n## " + tr("readme_warnings_title") + "\n\n"
+                    + "\n".join(f"- {w}" for w in info.warnings) + "\n")
+    return tr("readme_template", title=title, portname=portname,
+              controls=controls_txt, warnings=warnings,
+              source=QUIXJS_SOURCE, quixjs_version=QUIXJS_VERSION,
+              version=APP_VERSION)
 
 def convert(info, opts, out_zip, log=lambda msg: None):
     """Gera o zip do port. Devolve o caminho do zip."""
@@ -1046,8 +1540,9 @@ def convert(info, opts, out_zip, log=lambda msg: None):
         out_zip = out_zip.with_suffix(".zip")
     out_zip.parent.mkdir(parents=True, exist_ok=True)
 
-    log(f"Convertendo '{title}' -> port '{portname}' "
-        f"({opts.width}x{opts.height}, {opts.fps} fps, controles: {opts.controls})")
+    log(tr("converting", title=title, portname=portname,
+           width=opts.width, height=opts.height, fps=opts.fps,
+           controls=opts.controls))
 
     runtime = ensure_runtime(log) if opts.include_runtime else None
 
@@ -1073,7 +1568,7 @@ def convert(info, opts, out_zip, log=lambda msg: None):
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(src, dest)
                 copied += 1
-        log(f"Jogo copiado: {copied} arquivos ({human_size(info.total_size)}).")
+        log(tr("game_copied", count=copied, size=human_size(info.total_size)))
 
         # scripts inline extraídos do index.html
         for name, code in info.inline_scripts.items():
@@ -1083,10 +1578,10 @@ def convert(info, opts, out_zip, log=lambda msg: None):
 
         (gamedata / "save").mkdir(exist_ok=True)
         (gamedata / "save" / ".gitkeep").write_text(
-            "Pasta de saves (localStorage e arquivos do jogo).\n", encoding="utf-8")
+            tr("save_folder_note"), encoding="utf-8")
 
         if opts.controls == "auto":
-            (port_dir / "r36s-controls.js").write_text(CONTROLS_JS, encoding="utf-8")
+            (port_dir / "r36s-controls.js").write_text(controls_js(), encoding="utf-8")
 
         # runtime quixjs aarch64
         if runtime:
@@ -1100,11 +1595,10 @@ def convert(info, opts, out_zip, log=lambda msg: None):
             (port_dir / "VERSION").write_text(
                 version_file.read_text() if version_file.is_file()
                 else QUIXJS_VERSION + "\n")
-            log(f"Runtime quixjs {QUIXJS_VERSION} (aarch64) embutido.")
+            log(tr("runtime_embedded", version=QUIXJS_VERSION))
         else:
             (port_dir / "VERSION").write_text(QUIXJS_VERSION + "\n")
-            log("AVISO: port gerado SEM o runtime; copie quixjs.aarch64, "
-                "libs.aarch64/, fonts/ e licenses/ para a pasta do port.")
+            log(tr("runtime_missing_warn"))
 
         # capa / screenshot
         cover_name = "cover.png"
@@ -1148,19 +1642,20 @@ def convert(info, opts, out_zip, log=lambda msg: None):
                 zi.external_attr = mode << 16
                 z.writestr(zi, path.read_bytes())
 
-    log(f"Pronto: {out_zip} ({human_size(out_zip.stat().st_size)})")
-    log("Instale copiando o zip para a pasta autoinstall do PortMaster "
-        "no cartão do R36S e abrindo o PortMaster.")
+    log(tr("done", path=out_zip, size=human_size(out_zip.stat().st_size)))
+    log(tr("install_hint"))
     return out_zip
 
 
 def describe(info):
     lines = [
-        f"Título detectado: {info.title}",
-        f"Engine: {info.engine}" + (" (nw.js)" if info.nwjs else ""),
-        f"Resolução lógica: {info.width}x{info.height}  |  canvas: #{info.canvas_id}",
-        f"Arquivos: {info.file_count} ({human_size(info.total_size)})  |  "
-        f"scripts: {len(info.scripts)}",
+        tr("detected_title", title=info.title),
+        tr("engine_line", engine=info.engine,
+           nwjs=" (nw.js)" if info.nwjs else ""),
+        tr("logical_res", width=info.width, height=info.height,
+           canvas=info.canvas_id),
+        tr("files_scripts", count=info.file_count,
+           size=human_size(info.total_size), scripts=len(info.scripts)),
     ]
     for note in info.notes:
         lines.append(f"• {note}")
@@ -1174,16 +1669,16 @@ def describe(info):
 # ---------------------------------------------------------------------------
 
 def run_cli(argv):
-    parser = argparse.ArgumentParser(
-        prog="html2r36s",
-        description="Converte um jogo HTML5 para o formato PortMaster do R36S "
-                    "(.zip instalável pelo autoinstall). Sem argumentos, abre "
-                    "a interface gráfica.")
-    parser.add_argument("entrada", nargs="?",
-                        help="pasta do jogo, arquivo .zip ou .html")
-    parser.add_argument("-o", "--saida", help="zip de saída (padrão: <port>.zip)")
-    parser.add_argument("--title", default="", help="título do jogo")
-    parser.add_argument("--portname", default="", help="nome interno do port (minúsculas)")
+    parser = argparse.ArgumentParser(prog="html2r36s",
+                                     description=tr("cli_desc"))
+    parser.add_argument("entrada", nargs="?", metavar="INPUT",
+                        help=tr("cli_input"))
+    parser.add_argument("-o", "--output", "--saida", dest="saida",
+                        help=tr("cli_output"))
+    parser.add_argument("--lang", default=LANG, choices=("en", "pt"),
+                        help=tr("cli_lang"))
+    parser.add_argument("--title", default="", help=tr("cli_title"))
+    parser.add_argument("--portname", default="", help=tr("cli_portname"))
     parser.add_argument("--width", type=int, default=0)
     parser.add_argument("--height", type=int, default=0)
     parser.add_argument("--fps", type=int, choices=(30, 60), default=60)
@@ -1192,19 +1687,19 @@ def run_cli(argv):
     parser.add_argument("--developer", default="")
     parser.add_argument("--controls", default="auto",
                         choices=("auto", "launcher", "gamepad"),
-                        help="auto = botões viram teclas; launcher = mapear no "
-                             "menu do jogo; gamepad = Gamepad API direto")
+                        help=tr("cli_controls"))
     parser.add_argument("--scaling", default="sharp",
                         choices=("sharp", "smooth", "pixel_perfect"))
-    parser.add_argument("--cover", default="", help="imagem de capa (png/jpg)")
+    parser.add_argument("--cover", default="", help=tr("cli_cover"))
     parser.add_argument("--no-runtime", action="store_true",
-                        help="não embutir o runtime quixjs no port")
+                        help=tr("cli_no_runtime"))
     parser.add_argument("--no-shrink-images", action="store_true")
     parser.add_argument("--analyze-only", action="store_true",
-                        help="só analisa e mostra o relatório")
+                        help=tr("cli_analyze"))
     parser.add_argument("--version", action="version",
                         version=f"{APP_NAME} {APP_VERSION} (quixjs {QUIXJS_VERSION})")
     args = parser.parse_args(argv)
+    set_lang(args.lang)
 
     if not args.entrada:
         return run_gui()
@@ -1236,13 +1731,10 @@ def run_gui():
         gi.require_version("Gdk", "4.0")
         from gi.repository import Gdk, Gio, GLib, Gtk
     except (ImportError, ValueError) as exc:
-        print(f"GTK4 não disponível ({exc}). Instale python3-gi e "
-              "gir1.2-gtk-4.0, ou use a linha de comando (veja --help).",
-              file=sys.stderr)
+        print(tr("gtk_missing", exc=exc), file=sys.stderr)
         return 2
     if not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"):
-        print("Sem ambiente gráfico; use a linha de comando (veja --help).",
-              file=sys.stderr)
+        print(tr("no_display"), file=sys.stderr)
         return 2
 
     import threading
@@ -1253,19 +1745,37 @@ def run_gui():
 
     def build_window():
         window = Gtk.ApplicationWindow(application=app)
-        window.set_title(f"{APP_NAME} — Jogos HTML para o R36S")
+        window.set_title(tr("window_title", app=APP_NAME))
         window.set_default_size(780, 800)
 
         header = Gtk.HeaderBar()
         title_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         title_label = Gtk.Label(label=f"<b>{APP_NAME}</b>", use_markup=True)
         subtitle_label = Gtk.Label(
-            label="Jogos HTML5 → ports do PortMaster para o R36S")
+            label=tr("subtitle"))
         subtitle_label.add_css_class("dim-label")
         title_box.append(title_label)
         title_box.append(subtitle_label)
         header.set_title_widget(title_box)
+        lang_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        lang_box.append(Gtk.Label(label=tr("language_label")))
+        lang_drop = Gtk.DropDown(
+            model=Gtk.StringList.new(["English", "Português"]))
+        lang_drop.set_selected(0 if LANG == "en" else 1)
+        lang_box.append(lang_drop)
+        header.pack_end(lang_box)
         window.set_titlebar(header)
+
+        def on_language_changed(drop, _param):
+            new_lang = ["en", "pt"][drop.get_selected()]
+            if new_lang == LANG:
+                return
+            # troca de idioma reiniciando o processo com --lang
+            script = os.path.abspath(sys.argv[0])
+            os.execv(sys.executable,
+                     [sys.executable, script, "--lang", new_lang])
+
+        lang_drop.connect("notify::selected", on_language_changed)
 
         css = Gtk.CssProvider()
         css.load_from_data(b"""
@@ -1320,7 +1830,7 @@ def run_gui():
             GLib.idle_add(append)
 
         def show_error(message):
-            log(f"Erro: {message}")
+            log(tr("error_prefix", message=message))
             try:
                 dialog = Gtk.AlertDialog(message=str(message))
                 dialog.show(window)
@@ -1328,23 +1838,23 @@ def run_gui():
                 pass
 
         # --- 1. origem ---
-        section("1. Selecione o jogo HTML (pasta, .zip do itch.io ou .html único)")
+        section(tr("section1"))
         source_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        source_entry = entry_row("Caminho da pasta, do .zip ou do .html")
-        folder_btn = Gtk.Button(label="Pasta…")
-        file_btn = Gtk.Button(label="Arquivo…")
+        source_entry = entry_row(tr("source_placeholder"))
+        folder_btn = Gtk.Button(label=tr("folder_btn"))
+        file_btn = Gtk.Button(label=tr("file_btn"))
         source_row.append(source_entry)
         source_row.append(folder_btn)
         source_row.append(file_btn)
         root_box.append(source_row)
         hint = Gtk.Label(
-            label="Dica: você também pode arrastar a pasta/zip do jogo para esta janela.",
+            label=tr("hint"),
             xalign=0)
         hint.add_css_class("dim-label")
         root_box.append(hint)
 
         # --- 2. dados do port ---
-        section("2. Ajuste os dados do port")
+        section(tr("section2"))
         grid = Gtk.Grid(column_spacing=10, row_spacing=8)
         grid.set_column_homogeneous(False)
         root_box.append(grid)
@@ -1356,64 +1866,62 @@ def run_gui():
             grid.attach(widget, col + 1, row, 1, 1)
             return widget
 
-        title_entry = grid_field(0, 0, "Título:", entry_row("Nome do jogo"))
-        portname_entry = grid_field(0, 2, "Nome do port:",
-                                    entry_row("minúsculas, sem espaços"))
+        title_entry = grid_field(0, 0, tr("title_label"), entry_row(tr("title_placeholder")))
+        portname_entry = grid_field(0, 2, tr("portname_label"),
+                                    entry_row(tr("portname_placeholder")))
 
         def spin(value, low, high):
             adj = Gtk.Adjustment(value=value, lower=low, upper=high,
                                  step_increment=1, page_increment=10)
             return Gtk.SpinButton(adjustment=adj, numeric=True)
 
-        width_spin = grid_field(1, 0, "Largura:", spin(640, 64, 3840))
-        height_spin = grid_field(1, 2, "Altura:", spin(480, 64, 2160))
+        width_spin = grid_field(1, 0, tr("width_label"), spin(640, 64, 3840))
+        height_spin = grid_field(1, 2, tr("height_label"), spin(480, 64, 2160))
 
         fps_drop = Gtk.DropDown(model=Gtk.StringList.new(["60", "30"]))
         grid_field(2, 0, "FPS:", fps_drop)
-        genre_drop = Gtk.DropDown(model=Gtk.StringList.new(GENRES))
+        genre_drop = Gtk.DropDown(model=Gtk.StringList.new(
+            [GENRE_LABELS[LANG][g] for g in GENRES]))
         genre_drop.set_selected(GENRES.index("other"))
-        grid_field(2, 2, "Gênero:", genre_drop)
+        grid_field(2, 2, tr("genre_label"), genre_drop)
 
-        desc_entry = grid_field(3, 0, "Descrição:", entry_row("Opcional"))
-        dev_entry = grid_field(3, 2, "Desenvolvedor:", entry_row("Opcional"))
+        desc_entry = grid_field(3, 0, tr("desc_label"), entry_row(tr("optional")))
+        dev_entry = grid_field(3, 2, tr("dev_label"), entry_row(tr("optional")))
 
         controls_drop = Gtk.DropDown(model=Gtk.StringList.new([
-            "Automático: botões viram teclas (recomendado)",
-            "Mapear botões no menu do jogo",
-            "Gamepad API direto (jogo já suporta controle)",
+            tr("controls_auto"), tr("controls_launcher"),
+            tr("controls_gamepad"),
         ]))
-        grid_field(4, 0, "Controles:", controls_drop)
+        grid_field(4, 0, tr("controls_label"), controls_drop)
         grid.attach(Gtk.Label(label=""), 2, 4, 2, 1)
 
         scaling_drop = Gtk.DropDown(model=Gtk.StringList.new([
-            "sharp (pixel art nítida)",
-            "smooth (suave)",
-            "pixel_perfect (múltiplos inteiros)",
+            tr("scaling_sharp"), tr("scaling_smooth"), tr("scaling_pixel"),
         ]))
-        grid_field(5, 0, "Escala da imagem:", scaling_drop)
+        grid_field(5, 0, tr("scaling_label"), scaling_drop)
 
         runtime_check = Gtk.CheckButton(
-            label="Embutir runtime quixjs (aarch64)", active=True)
+            label=tr("runtime_check"), active=True)
         grid.attach(runtime_check, 2, 5, 2, 1)
         shrink_check = Gtk.CheckButton(
-            label="Reduzir imagens grandes (economiza RAM do R36S)",
+            label=tr("shrink_check"),
             active=True)
         grid.attach(shrink_check, 1, 6, 3, 1)
 
         cover_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        cover_label = Gtk.Label(label="Capa (opcional):", xalign=1)
-        cover_entry = entry_row("Imagem png/jpg para capa e screenshot")
-        cover_btn = Gtk.Button(label="Imagem…")
+        cover_label = Gtk.Label(label=tr("cover_label"), xalign=1)
+        cover_entry = entry_row(tr("cover_placeholder"))
+        cover_btn = Gtk.Button(label=tr("image_btn"))
         cover_row.append(cover_label)
         cover_row.append(cover_entry)
         cover_row.append(cover_btn)
         root_box.append(cover_row)
 
         # --- 3. saída ---
-        section("3. Salve o port (.zip do PortMaster)")
+        section(tr("section3"))
         out_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        out_entry = entry_row("Onde salvar o .zip do port")
-        save_btn = Gtk.Button(label="Salvar como…")
+        out_entry = entry_row(tr("out_placeholder"))
+        save_btn = Gtk.Button(label=tr("save_btn"))
         out_row.append(out_entry)
         out_row.append(save_btn)
         root_box.append(out_row)
@@ -1422,7 +1930,7 @@ def run_gui():
         progress.set_show_text(False)
         root_box.append(progress)
 
-        convert_btn = Gtk.Button(label="Converter para o R36S")
+        convert_btn = Gtk.Button(label=tr("convert_btn"))
         convert_btn.add_css_class("suggested-action")
         convert_btn.add_css_class("convert-button")
         root_box.append(convert_btn)
@@ -1469,7 +1977,7 @@ def run_gui():
             return f
 
         def on_folder_clicked(_btn):
-            dialog = Gtk.FileDialog(title="Pasta do jogo HTML", modal=True)
+            dialog = Gtk.FileDialog(title=tr("folder_dialog"), modal=True)
             dialog.select_folder(
                 window, None,
                 lambda d, r: _folder_done(d, r))
@@ -1483,12 +1991,11 @@ def run_gui():
                 analyze(folder.get_path())
 
         def on_file_clicked(_btn):
-            dialog = Gtk.FileDialog(title="Jogo HTML (.zip ou .html)",
-                                    modal=True)
+            dialog = Gtk.FileDialog(title=tr("file_dialog"), modal=True)
             filters = Gio.ListStore.new(Gtk.FileFilter)
-            filters.append(file_filter("Jogos HTML",
+            filters.append(file_filter(tr("filter_games"),
                                        ["*.zip", "*.html", "*.htm"]))
-            filters.append(file_filter("Todos os arquivos", ["*"]))
+            filters.append(file_filter(tr("filter_all"), ["*"]))
             dialog.set_filters(filters)
             dialog.open(window, None, lambda d, r: _file_done(d, r))
 
@@ -1501,9 +2008,9 @@ def run_gui():
                 analyze(chosen.get_path())
 
         def on_cover_clicked(_btn):
-            dialog = Gtk.FileDialog(title="Imagem de capa", modal=True)
+            dialog = Gtk.FileDialog(title=tr("cover_dialog"), modal=True)
             filters = Gio.ListStore.new(Gtk.FileFilter)
-            filters.append(file_filter("Imagens", ["*.png", "*.jpg", "*.jpeg"]))
+            filters.append(file_filter(tr("filter_images"), ["*.png", "*.jpg", "*.jpeg"]))
             dialog.set_filters(filters)
             dialog.open(window, None, lambda d, r: _cover_done(d, r))
 
@@ -1516,9 +2023,8 @@ def run_gui():
                 cover_entry.set_text(chosen.get_path())
 
         def on_save_clicked(_btn):
-            dialog = Gtk.FileDialog(title="Salvar port do PortMaster",
-                                    modal=True)
-            name = portname_entry.get_text().strip() or "meujogo"
+            dialog = Gtk.FileDialog(title=tr("save_dialog"), modal=True)
+            name = portname_entry.get_text().strip() or tr("mygame_slug")
             dialog.set_initial_name(f"{slugify(name)}.zip")
             dialog.set_initial_folder(
                 Gio.File.new_for_path(str(Path.home())))
@@ -1567,14 +2073,13 @@ def run_gui():
                 path = source_entry.get_text().strip()
                 if path:
                     analyze(path)
-                    log("Analisando o jogo… clique em Converter de novo "
-                        "quando o relatório aparecer.")
+                    log(tr("analyzing_log"))
                 else:
-                    show_error("Selecione primeiro o jogo HTML.")
+                    show_error(tr("select_first"))
                 return
             out = out_entry.get_text().strip()
             if not out:
-                show_error("Escolha onde salvar o .zip do port.")
+                show_error(tr("choose_out"))
                 return
             controls = ["auto", "launcher", "gamepad"][controls_drop.get_selected()]
             scaling = ["sharp", "smooth",
@@ -1601,13 +2106,8 @@ def run_gui():
                 convert_btn.set_sensitive(True)
                 progress.set_fraction(1.0 if ok else 0)
                 if ok:
-                    log(f"✔ Port criado: {message}")
-                    log("Copie o zip para a pasta autoinstall do PortMaster "
-                        "no cartão do R36S (ArkOS: "
-                        "roms/tools/PortMaster/autoinstall/; "
-                        "ROCKNIX/AmberELEC: "
-                        "roms/ports/PortMaster/autoinstall/), abra o "
-                        "PortMaster e depois reinicie o aparelho.")
+                    log(tr("port_created", path=message))
+                    log(tr("install_instructions_log"))
                 else:
                     show_error(message)
                 return False
@@ -1624,9 +2124,9 @@ def run_gui():
 
         convert_btn.connect("clicked", on_convert_clicked)
 
-        log(f"{APP_NAME} {APP_VERSION} — converte jogos HTML5 para ports do "
-            f"PortMaster do R36S (runtime quixjs {QUIXJS_VERSION}, aarch64).")
-        log("Selecione a pasta/zip do jogo para começar.")
+        log(tr("welcome_log", app=APP_NAME, version=APP_VERSION,
+               quixjs=QUIXJS_VERSION))
+        log(tr("select_to_start"))
         return window
 
     def on_activate(application):
@@ -1640,10 +2140,16 @@ def run_gui():
 
 
 def main():
+    argv = sys.argv[1:]
+    for i, arg in enumerate(argv):  # --lang antes do argparse (p/ o --help)
+        if arg == "--lang" and i + 1 < len(argv):
+            set_lang(argv[i + 1])
+        elif arg.startswith("--lang="):
+            set_lang(arg.split("=", 1)[1])
     try:
-        return run_cli(sys.argv[1:])
+        return run_cli(argv)
     except (FileNotFoundError, ValueError) as exc:
-        print(f"Erro: {exc}", file=sys.stderr)
+        print(tr("error_prefix", message=exc), file=sys.stderr)
         return 1
 
 
