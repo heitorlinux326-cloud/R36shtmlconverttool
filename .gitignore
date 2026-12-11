@@ -1,0 +1,40 @@
+# HTML2R36S — .gitignore
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Build do AppImage
+build/
+dist/
+*.AppImage
+*.AppDir/
+
+# Downloads e cache do ambiente de build
+# (python-build-standalone, appimagetool, tarballs do quixjs, apt)
+research/
+
+# Ports gerados pelo conversor
+*.zip
+
+# Logs e arquivos temporários
+*.log
+*.tmp
+.cache/
+
+# Editores e IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
+desktop.ini
