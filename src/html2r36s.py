@@ -1191,6 +1191,9 @@ def assets_dir():
     candidates = []
     if env:
         candidates.append(Path(env))
+    meipass = getattr(sys, "_MEIPASS", None)  # PyInstaller (Windows .exe)
+    if meipass:
+        candidates.append(Path(meipass) / "assets")
     here = Path(__file__).resolve().parent
     candidates += [
         here / "assets",
@@ -1240,7 +1243,10 @@ def ensure_runtime(log=lambda msg: None):
     está conectado"). Com a cópia em ~/.cache isso não acontece; se a
     cópia falhar, baixa o runtime da release oficial.
     """
-    cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "html2r36s"
+    cache_base = (os.environ.get("XDG_CACHE_HOME")
+                  or os.environ.get("LOCALAPPDATA")  # Windows
+                  or Path.home() / ".cache")
+    cache = Path(cache_base) / "html2r36s"
     runtime = cache / f"runtime-aarch64-{QUIXJS_VERSION}"
     if (runtime / "quixjs.aarch64").is_file() and (runtime / "libs.aarch64").is_dir():
         return runtime

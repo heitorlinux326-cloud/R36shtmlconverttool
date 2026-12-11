@@ -1,0 +1,1393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTML2R36S — HTML games for the R36S</title>
+<style>
+  :root { color-scheme: dark; --bg:#14141c; --card:#1e1e2a; --fg:#f0f0f5;
+          --muted:#a8a8bc; --accent:#f0b43c; --accent-fg:#1a1405; --border:#34344a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg);
+         font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         font-size:17px; line-height:1.45; }
+  main { max-width:640px; margin:0 auto; padding:16px 14px 48px; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  h1 { font-size:26px; margin:8px 0 2px; }
+  .subtitle { color:var(--muted); margin:0 0 18px; }
+  section { background:var(--card); border:1px solid var(--border);
+            border-radius:14px; padding:16px; margin-bottom:16px; }
+  h2 { font-size:18px; margin:0 0 12px; }
+  label { display:block; font-size:14px; color:var(--muted); margin:12px 0 4px; }
+  input[type=text], input[type=number], input[type=url], select, textarea {
+    width:100%; padding:13px 12px; font-size:17px; color:var(--fg);
+    background:#14141e; border:1px solid var(--border); border-radius:10px; }
+  textarea { min-height:64px; resize:vertical; }
+  .row { display:flex; gap:12px; } .row > div { flex:1; }
+  .filebtn { display:block; text-align:center; padding:18px 12px; font-size:18px;
+             font-weight:600; background:var(--accent); color:var(--accent-fg);
+             border-radius:12px; cursor:pointer; }
+  .filebtn:active { filter:brightness(1.15); }
+  input[type=file] { position:absolute; width:1px; height:1px; opacity:0; }
+  .filename { color:var(--muted); font-size:14px; margin-top:8px; word-break:break-all; }
+  button#convert { width:100%; padding:18px 12px; font-size:19px; font-weight:700;
+    background:var(--accent); color:var(--accent-fg); border:0; border-radius:12px;
+    cursor:pointer; }
+  button#convert:disabled { opacity:.4; cursor:default; }
+  pre#report { white-space:pre-wrap; word-break:break-word; background:#101018;
+    border:1px solid var(--border); border-radius:10px; padding:12px;
+    font-size:14px; margin:12px 0 0; display:none; }
+  #status { margin-top:12px; font-size:15px; color:var(--muted); white-space:pre-wrap; }
+  #status.error { color:#ff8a8a; }
+  .lang { display:flex; align-items:center; gap:8px; }
+  .lang select { width:auto; padding:9px 10px; font-size:15px; }
+  details { margin-top:14px; color:var(--muted); font-size:14px; }
+  details label { margin-top:10px; }
+  .hint { color:var(--muted); font-size:14px; margin-top:10px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>HTML2R36S</h1>
+      <p class="subtitle" data-i18n="subtitle"></p>
+    </div>
+    <div class="lang">
+      <label for="lang" style="margin:0" data-i18n="language"></label>
+      <select id="lang">
+        <option value="en">English</option>
+        <option value="pt">Português</option>
+      </select>
+    </div>
+  </header>
+
+  <section>
+    <h2 data-i18n="step1"></h2>
+    <label class="filebtn" for="gamefile" data-i18n="choose"></label>
+    <input type="file" id="gamefile" accept=".zip,.html,.htm,application/zip,text/html">
+    <div class="filename" id="filename"></div>
+    <pre id="report"></pre>
+  </section>
+
+  <section>
+    <h2 data-i18n="step2"></h2>
+    <label for="title" data-i18n="title"></label>
+    <input type="text" id="title">
+    <label for="portname" data-i18n="portname"></label>
+    <input type="text" id="portname" autocapitalize="none" autocomplete="off">
+    <div class="row">
+      <div><label for="width" data-i18n="width"></label>
+           <input type="number" id="width" min="160" max="1920" step="1"></div>
+      <div><label for="height" data-i18n="height"></label>
+           <input type="number" id="height" min="120" max="1080" step="1"></div>
+      <div><label for="fps">FPS</label>
+           <select id="fps"><option value="60">60</option><option value="30">30</option></select></div>
+    </div>
+    <label for="controls" data-i18n="controls"></label>
+    <select id="controls">
+      <option value="auto"></option>
+      <option value="launcher"></option>
+      <option value="gamepad"></option>
+    </select>
+    <label for="genre" data-i18n="genre"></label>
+    <select id="genre"></select>
+    <label for="developer" data-i18n="developer"></label>
+    <input type="text" id="developer">
+    <label for="description" data-i18n="description"></label>
+    <textarea id="description"></textarea>
+    <label for="cover" data-i18n="cover"></label>
+    <input type="file" id="cover" accept="image/png,image/jpeg" style="position:static;width:auto;height:auto;opacity:1">
+    <details>
+      <summary data-i18n="advanced"></summary>
+      <label for="runtimeurl" data-i18n="runtimeUrl"></label>
+      <input type="url" id="runtimeurl">
+      <p class="hint" data-i18n="runtimeHint"></p>
+    </details>
+  </section>
+
+  <section>
+    <h2 data-i18n="step3"></h2>
+    <button id="convert" disabled data-i18n="convert"></button>
+    <div id="status"></div>
+    <p class="hint" data-i18n="installHint"></p>
+  </section>
+</main>
+<script>
+"use strict";
+/* === CORE START === (pure logic, no DOM — also tested under Node) */
+const APP_VERSION = "1.1.0";
+const QUIXJS_VERSION = "0.7.0";
+const QUIXJS_URL = "https://github.com/lowlevel-1989/quixjs/releases/download/" +
+  QUIXJS_VERSION + "/quixjs-" + QUIXJS_VERSION + "-linux-aarch64.tar.gz";
+const QUIXJS_SOURCE = "https://github.com/lowlevel-1989/quixjs";
+const GENRES = ["action","adventure","arcade","casino/card","fps","platformer",
+  "puzzle","racing","rhythm","rpg","simulation","sports","strategy",
+  "visual novel","other"];
+const GENRE_LABELS = {
+  en: Object.fromEntries(GENRES.map(g => [g, g])),
+  pt: {action:"ação",adventure:"aventura",arcade:"arcade","casino/card":"cassino/cartas",
+    fps:"fps",platformer:"plataforma",puzzle:"quebra-cabeça",racing:"corrida",
+    rhythm:"ritmo",rpg:"rpg",simulation:"simulação",sports:"esportes",
+    strategy:"estratégia","visual novel":"visual novel",other:"outro"}
+};
+const STR = {
+  en: {
+    myGame:"My Game", mygameSlug:"mygame",
+    noIndex:"No index.html found in that zip. Select the game's root zip (the one containing index.html).",
+    nwjsNote:"package.json detected: nw.js mode on (require('fs'), process etc.).",
+    moduleWarn:'There is a <script type="module">: the runtime may not load ES modules; if the game does not start, make a build without modules.',
+    externalScript:"External script ignored (no internet on the R36S): {src}",
+    scriptMissing:"Script referenced in index.html but not found: {src}",
+    noScripts:"No scripts found in index.html — the game may be incomplete.",
+    singleExternalWarn:"This .html references external scripts that will NOT be copied in single-file mode — select the game zip instead.",
+    singleNote:"Single .html file: only it will be copied into the port. If the game has other files (scripts, images, sounds), select the game zip instead.",
+    rpgmakerNote:"{engine} detected: logical resolution {width}x{height} (the R36S screen scales it).",
+    fetchWarn:"The game uses fetch(): the runtime does not implement fetch (local files only, via XMLHttpRequest). Assets loaded with fetch may fail.",
+    webgl2Warn:"There is a reference to WebGL2: the R36S/runtime only has WebGL1 (OpenGL ES 2). If the game requires WebGL2, it will not start.",
+    wasmWarn:"There are .wasm files: WebAssembly may not run on the runtime; prefer the JavaScript build of the game, if one exists.",
+    mouseWarn:"The game seems to use only mouse/touch: the R36S has neither mouse nor touchscreen, so it may be unplayable.",
+    gamepadNote:"The game uses the Gamepad API: the R36S buttons should work directly.",
+    keyboardNote:"The game uses the keyboard: the automatic controls profile translates the R36S buttons into keys.",
+    bigWarn:"Large game ({size}): the R36S has 1 GB of RAM; very heavy games may close due to lack of memory.",
+    hiresNote:"High logical resolution ({width}x{height}) for the 640x480 screen: consider lowering it to 640x480 or 640x360.",
+    detectedTitle:"Detected title: {title}", engineLine:"Engine: {engine}{nwjs}",
+    logicalRes:"Logical resolution: {width}x{height}  |  canvas: #{canvas}",
+    filesScripts:"Files: {count} ({size})  |  scripts: {scripts}",
+    descDefault:"{title} (HTML5 game) for the R36S.",
+    instText:"Ready to play: the game is already inside the port. Install it with PortMaster (autoinstall folder).",
+    unknownDev:"Unknown", warningsTitle:"Compatibility warnings",
+    saveNote:"Saves folder (localStorage and game files).\n",
+    actions:["Up","Down","Left","Right","Confirm","Cancel","Action Z","Action X"]
+  },
+  pt: {
+    myGame:"Meu Jogo", mygameSlug:"meujogo",
+    noIndex:"Não achei nenhum index.html nesse zip. Selecione o zip da raiz do jogo (o que contém o index.html).",
+    nwjsNote:"package.json detectado: modo nw.js ligado (require('fs'), process etc.).",
+    moduleWarn:'Há <script type="module">: o runtime pode não carregar módulos ES; se o jogo não abrir, gere uma build sem módulos.',
+    externalScript:"Script externo ignorado (sem internet no R36S): {src}",
+    scriptMissing:"Script citado no index.html mas não encontrado: {src}",
+    noScripts:"Nenhum script encontrado no index.html — o jogo pode estar incompleto.",
+    singleExternalWarn:"Este .html referencia scripts externos que NÃO serão copiados no modo arquivo único — selecione o zip do jogo.",
+    singleNote:"Arquivo .html único: só ele será copiado para o port. Se o jogo tiver outros arquivos (scripts, imagens, sons), selecione o zip do jogo.",
+    rpgmakerNote:"{engine} detectado: resolução lógica {width}x{height} (a tela do R36S escala).",
+    fetchWarn:"O jogo usa fetch(): o runtime não implementa fetch (só arquivos locais via XMLHttpRequest). Assets carregados com fetch podem falhar.",
+    webgl2Warn:"Há referência a WebGL2: o R36S/runtime só tem WebGL1 (OpenGL ES 2). Se o jogo exigir WebGL2, ele não vai abrir.",
+    wasmWarn:"Há arquivos .wasm: WebAssembly pode não rodar no runtime; prefira a build JavaScript do jogo, se existir.",
+    mouseWarn:"O jogo parece usar só mouse/toque: o R36S não tem mouse nem tela de toque, então ele pode ficar injogável.",
+    gamepadNote:"O jogo usa a Gamepad API: os botões do R36S devem funcionar direto.",
+    keyboardNote:"O jogo usa teclado: o perfil de controles automático traduz os botões do R36S para teclas.",
+    bigWarn:"Jogo grande ({size}): o R36S tem 1 GB de RAM; jogos muito pesados podem fechar por falta de memória.",
+    hiresNote:"Resolução lógica alta ({width}x{height}) para a tela 640x480: considere baixar para 640x480 ou 640x360.",
+    detectedTitle:"Título detectado: {title}", engineLine:"Engine: {engine}{nwjs}",
+    logicalRes:"Resolução lógica: {width}x{height}  |  canvas: #{canvas}",
+    filesScripts:"Arquivos: {count} ({size})  |  scripts: {scripts}",
+    descDefault:"{title} (jogo HTML5) para o R36S.",
+    instText:"Pronto para jogar: o jogo já vai dentro do port. Instale pelo PortMaster (pasta autoinstall).",
+    unknownDev:"Desconhecido", warningsTitle:"Avisos de compatibilidade",
+    saveNote:"Pasta de saves (localStorage e arquivos do jogo).\n",
+    actions:["Cima","Baixo","Esquerda","Direita","Confirmar","Cancelar","Acao Z","Acao X"]
+  }
+};
+function fmt(s, o) { return s.replace(/\{(\w+)\}/g, (m, k) => (o && k in o) ? o[k] : m); }
+function humanSize(n) {
+  for (const u of ["B","KB","MB","GB"]) {
+    if (n < 1024 || u === "GB") return u === "B" ? Math.round(n) + " B" : n.toFixed(1) + " " + u;
+    n /= 1024;
+  }
+}
+function slugify(text, fallback) {
+  let t = (text || "").normalize("NFKD").replace(/[̀-ͯ]/g, "")
+    .toLowerCase().replace(/[^a-z0-9]+/g, "");
+  if (!t) t = fallback || "mygame";
+  return t.slice(0, 40);
+}
+function safeTitle(text, fallback) {
+  const t = (text || "").replace(/[\\/:*?"<>|]/g, "").replace(/\s+/g, " ").trim();
+  return t.slice(0, 60) || fallback || "My Game";
+}
+const enc = new TextEncoder(), dec = new TextDecoder("utf-8");
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) { let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0; }
+  return t;
+})();
+function crc32(data) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < data.length; i++) c = CRC_TABLE[(c ^ data[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+async function streamTransform(data, transform) {
+  const stream = new Blob([data]).stream().pipeThrough(transform);
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+async function inflateRaw(data) {
+  if (typeof DecompressionStream === "undefined")
+    throw new Error("DecompressionStream not available in this browser");
+  return streamTransform(data, new DecompressionStream("deflate-raw"));
+}
+async function gunzip(data) {
+  if (typeof DecompressionStream === "undefined")
+    throw new Error("DecompressionStream not available in this browser");
+  return streamTransform(data, new DecompressionStream("gzip"));
+}
+async function deflateRaw(data) {
+  if (typeof CompressionStream === "undefined") return null;
+  try { return await streamTransform(data, new CompressionStream("deflate-raw")); }
+  catch (e) { return null; }
+}
+/* ---- ZIP reading (store + deflate) ---- */
+async function readZip(buf) {
+  const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let eocd = -1;
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 22 - 65536); i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error("Not a valid .zip file");
+  const count = dv.getUint16(eocd + 10, true);
+  let off = dv.getUint32(eocd + 16, true);
+  const files = new Map();
+  for (let n = 0; n < count; n++) {
+    if (dv.getUint32(off, true) !== 0x02014b50) throw new Error("Corrupt zip (central directory)");
+    const method = dv.getUint16(off + 10, true);
+    const compSize = dv.getUint32(off + 20, true);
+    const nameLen = dv.getUint16(off + 28, true);
+    const extraLen = dv.getUint16(off + 30, true);
+    const commentLen = dv.getUint16(off + 32, true);
+    const localOff = dv.getUint32(off + 42, true);
+    const name = dec.decode(bytes.subarray(off + 46, off + 46 + nameLen)).replace(/\\/g, "/");
+    off += 46 + nameLen + extraLen + commentLen;
+    if (name.endsWith("/")) continue;
+    if (dv.getUint32(localOff, true) !== 0x04034b50) throw new Error("Corrupt zip (local header)");
+    const lNameLen = dv.getUint16(localOff + 26, true);
+    const lExtraLen = dv.getUint16(localOff + 28, true);
+    const dataStart = localOff + 30 + lNameLen + lExtraLen;
+    const comp = bytes.subarray(dataStart, dataStart + compSize);
+    let data;
+    if (method === 0) data = new Uint8Array(comp);
+    else if (method === 8) data = await inflateRaw(comp);
+    else throw new Error("Unsupported zip compression method " + method + " (" + name + ")");
+    files.set(name, data);
+  }
+  return files;
+}
+/* ---- ZIP writing (deflate when possible, store fallback; exec bits kept) ---- */
+const STORE_EXT = /\.(png|jpe?g|gif|webp|zip|gz|mp3|ogg|mp4|webm|wasm)$/i;
+async function writeZip(entries, onProgress) {
+  const chunks = [], central = [];
+  let offset = 0;
+  const now = new Date();
+  const dosTime = ((now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)) & 0xFFFF;
+  const dosDate = (((Math.max(1980, now.getFullYear()) - 1980) << 9) |
+                   ((now.getMonth() + 1) << 5) | now.getDate()) & 0xFFFF;
+  for (let i = 0; i < entries.length; i++) {
+    const e = entries[i];
+    const nameBytes = enc.encode(e.name);
+    const data = e.data instanceof Uint8Array ? e.data : enc.encode(String(e.data));
+    let method = 0, comp = data;
+    if (data.length > 64 && !STORE_EXT.test(e.name)) {
+      const def = await deflateRaw(data);
+      if (def && def.length < data.length) { method = 8; comp = def; }
+    }
+    const crc = crc32(data);
+    const local = new DataView(new ArrayBuffer(30));
+    local.setUint32(0, 0x04034b50, true);
+    local.setUint16(4, 20, true);
+    local.setUint16(6, 0x0800, true);           // UTF-8 names
+    local.setUint16(8, method, true);
+    local.setUint16(10, dosTime, true);
+    local.setUint16(12, dosDate, true);
+    local.setUint32(14, crc, true);
+    local.setUint32(18, comp.length, true);
+    local.setUint32(22, data.length, true);
+    local.setUint16(26, nameBytes.length, true);
+    chunks.push(new Uint8Array(local.buffer), nameBytes, comp);
+    const cen = new DataView(new ArrayBuffer(46));
+    cen.setUint32(0, 0x02014b50, true);
+    cen.setUint16(4, (3 << 8) | 20, true);      // made by Unix, version 2.0
+    cen.setUint16(6, 20, true);
+    cen.setUint16(8, 0x0800, true);
+    cen.setUint16(10, method, true);
+    cen.setUint16(12, dosTime, true);
+    cen.setUint16(14, dosDate, true);
+    cen.setUint32(16, crc, true);
+    cen.setUint32(20, comp.length, true);
+    cen.setUint32(24, data.length, true);
+    cen.setUint16(28, nameBytes.length, true);
+    cen.setUint32(38, ((e.mode || 0o644) << 16) >>> 0, true);  // external attrs
+    cen.setUint32(42, offset, true);
+    central.push(new Uint8Array(cen.buffer), nameBytes);
+    offset += 30 + nameBytes.length + comp.length;
+    if (onProgress) onProgress(i + 1, entries.length, e.name);
+  }
+  const centralSize = central.reduce((a, c) => a + c.length, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true);
+  end.setUint16(8, entries.length, true);
+  end.setUint16(10, entries.length, true);
+  end.setUint32(12, centralSize, true);
+  end.setUint32(16, offset, true);
+  return new Blob([...chunks, ...central, new Uint8Array(end.buffer)],
+                  { type: "application/zip" });
+}
+/* ---- TAR parsing (ustar + GNU longname + pax path) ---- */
+function parseTar(bytes) {
+  const files = new Map();
+  let off = 0, longName = null, paxPath = null;
+  const readStr = (start, len) => {
+    let end = start;
+    while (end < start + len && bytes[end] !== 0) end++;
+    return dec.decode(bytes.subarray(start, end));
+  };
+  const readNum = (start, len) => {
+    if (bytes[start] & 0x80) {           // base-256
+      let v = bytes[start] & 0x7F;
+      for (let i = start + 1; i < start + len; i++) v = v * 256 + bytes[i];
+      return v;
+    }
+    const s = readStr(start, len).trim();
+    return s ? parseInt(s, 8) : 0;
+  };
+  while (off + 512 <= bytes.length) {
+    if (bytes.subarray(off, off + 512).every(b => b === 0)) break;
+    let name = readStr(off, 100);
+    const prefix = readStr(off + 345, 155);
+    if (prefix) name = prefix + "/" + name;
+    const size = readNum(off + 124, 12);
+    const type = String.fromCharCode(bytes[off + 156] || 48);
+    const dataStart = off + 512;
+    const data = bytes.subarray(dataStart, dataStart + size);
+    if (type === "L") longName = dec.decode(data).replace(/\0.*$/s, "");
+    else if (type === "x") {
+      const m = dec.decode(data).match(/path=([^\n]+)/);
+      if (m) paxPath = m[1];
+    } else if (type === "0" || type === "\0" || type === "") {
+      files.set(paxPath || longName || name, new Uint8Array(data));
+      longName = null; paxPath = null;
+    }
+    off = dataStart + Math.ceil(size / 512) * 512;
+  }
+  return files;
+}
+function runtimeEntries(tarFiles, portname) {
+  // quixjs-VERSION-linux-aarch64/... -> port layout (same as the desktop app)
+  const out = [];
+  for (const [path, data] of tarFiles) {
+    const parts = path.split("/").filter(Boolean);
+    if (parts.length < 2) continue;
+    let rel = parts.slice(1).join("/");
+    if (rel === "README.txt") continue;              // desktop app does not copy it
+    if (rel === "quixjs") rel = "quixjs.aarch64";
+    else if (rel.startsWith("libs/")) rel = "libs.aarch64/" + rel.slice(5);
+    out.push({ name: portname + "/" + rel, data,
+               mode: rel === "quixjs.aarch64" ? 0o755 : 0o644 });
+  }
+  out.push({ name: portname + "/VERSION", data: enc.encode(QUIXJS_VERSION + "\n"), mode: 0o644 });
+  return out;
+}
+/* ---- Game analysis (mirrors analyze_game in the desktop app) ---- */
+const ENGINE_HINTS = [
+  ["rpgmaker-mv", ["rpg_core.js"]], ["rpgmaker-mz", ["rmmz_core.js"]],
+  ["construct2", ["c2runtime.js"]],
+  ["construct3", ["c3runtime.js", "scripts/c3runtime.js"]],
+  ["gdevelop", ["gdjs", "gdevelop"]], ["phaser", ["phaser"]],
+  ["pixi", ["pixi"]], ["three", ["three"]]
+];
+function normPath(p) {
+  const out = [];
+  for (const part of p.split("/")) {
+    if (part === "" || part === ".") continue;
+    if (part === "..") out.pop(); else out.push(part);
+  }
+  return out.join("/");
+}
+function relFrom(fromDir, target) {
+  const from = fromDir ? fromDir.split("/") : [], to = target.split("/");
+  let i = 0;
+  while (i < from.length && i < to.length && from[i] === to[i]) i++;
+  return [...Array(from.length - i).fill(".."), ...to.slice(i)].join("/");
+}
+function analyzeGame(filesIn, sourceName, lang) {
+  const S = STR[lang] || STR.en;
+  let files = new Map(filesIn);
+  const singleFile = /\.html?$/i.test(sourceName) && files.size === 1;
+  // zip with a single top folder containing index.html or www/: use it as root
+  if (!singleFile) {
+    const tops = new Set([...files.keys()].map(p => p.split("/")[0]));
+    if (tops.size === 1) {
+      const top = [...tops][0];
+      const hasIndex = files.has(top + "/index.html");
+      const hasWww = [...files.keys()].some(p => p.startsWith(top + "/www/"));
+      if ((hasIndex || hasWww) && !files.has("index.html")) {
+        files = new Map([...files].map(([p, d]) => [p.slice(top.length + 1), d]));
+      }
+    }
+  }
+  let indexRel = null;
+  if (singleFile) indexRel = [...files.keys()][0];
+  else {
+    const cands = [...files.keys()].filter(p => {
+      const parts = p.split("/");
+      return parts[parts.length - 1].toLowerCase() === "index.html" &&
+             parts.length <= 4 &&
+             !parts.some(x => x.startsWith(".") || x === "node_modules" || x === "__MACOSX");
+    });
+    const score = p => { const parts = p.split("/");
+      if (parts.length === 1) return 0;
+      if (parts[parts.length - 2].toLowerCase() === "www") return 1;
+      return 2 + parts.length; };
+    cands.sort((a, b) => score(a) - score(b));
+    indexRel = cands[0] || null;
+  }
+  if (!indexRel) throw new Error(S.noIndex);
+  const gameDir = indexRel.includes("/") ? indexRel.slice(0, indexRel.lastIndexOf("/")) : "";
+  const html = dec.decode(files.get(indexRel));
+  const info = { files, indexRel, gameDir, title: S.myGame, canvasId: "canvas",
+    width: 640, height: 480, scripts: [], inlineScripts: {}, fonts: {},
+    elements: [], engine: "html5", nwjs: false, fileCount: 0, totalSize: 0,
+    warnings: [], notes: [], singleFile };
+
+  let pkg = {};
+  for (const cand of ["package.json", (gameDir ? gameDir + "/" : "") + "package.json"]) {
+    if (files.has(cand)) {
+      try { pkg = JSON.parse(dec.decode(files.get(cand))); } catch (e) { pkg = {}; }
+      break;
+    }
+  }
+  if (pkg.main || pkg.window) { info.nwjs = true; info.notes.push(S.nwjsNote); }
+
+  const titleM = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  let title = titleM ? titleM[1].trim() : "";
+  if (!title && pkg.window && pkg.window.title) title = pkg.window.title;
+  if (!title) title = pkg.name || sourceName.replace(/\.(zip|html?)$/i, "");
+  info.title = safeTitle(title, S.myGame);
+
+  const canvasM = html.match(/<canvas\b([^>]*)>/i);
+  if (canvasM) {
+    const attrs = canvasM[1];
+    const idM = attrs.match(/\bid\s*=\s*["']([^"']+)["']/i);
+    if (idM) info.canvasId = idM[1];
+    for (const a of ["width", "height"]) {
+      const m = attrs.match(new RegExp("\\b" + a + "\\s*=\\s*[\"']?(\\d+)", "i"));
+      if (m && +m[1] > 0) info[a] = +m[1];
+    }
+  }
+  if (pkg.window) for (const a of ["width", "height"])
+    if (+pkg.window[a] > 0) info[a] = +pkg.window[a];
+
+  // scripts in index.html order
+  const scriptRe = /<script\b([^>]*)>([\s\S]*?)(?:<\/script\s*>|$)/gi;
+  let inlineN = 0, sm;
+  while ((sm = scriptRe.exec(html)) !== null) {
+    const attrs = sm[1], code = (sm[2] || "").trim();
+    const srcM = attrs.match(/\bsrc\s*=\s*["']([^"']+)["']/i);
+    const typeM = attrs.match(/\btype\s*=\s*["']([^"']+)["']/i);
+    if (typeM && typeM[1].toLowerCase() === "module") {
+      info.warnings.push(S.moduleWarn); continue;
+    }
+    if (!srcM) {
+      if (code) {
+        const name = "__html2r36s_inline_" + (inlineN++) + ".js";
+        info.inlineScripts[name] = code;
+        info.scripts.push(name);
+      }
+      continue;
+    }
+    const src = srcM[1].split("?")[0].split("#")[0];
+    if (/^(https?:)?\/\//i.test(src)) {
+      info.warnings.push(fmt(S.externalScript, { src })); continue;
+    }
+    const rel = normPath((gameDir ? gameDir + "/" : "") + src);
+    if (!files.has(rel)) {
+      info.warnings.push(fmt(S.scriptMissing, { src })); continue;
+    }
+    info.scripts.push(relFrom(gameDir, rel));
+  }
+  if (!info.scripts.length) info.warnings.push(S.noScripts);
+  if (singleFile && info.scripts.some(s => !s.startsWith("__html2r36s_inline_")))
+    info.warnings.push(S.singleExternalWarn);
+
+  // @font-face fonts (ttf/otf) from inline CSS and linked stylesheets
+  const cssTexts = [];
+  for (const m of html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi))
+    cssTexts.push([m[1], gameDir]);
+  for (const m of html.matchAll(/<link\b[^>]*>/gi)) {
+    if (!/rel\s*=\s*["']stylesheet["']/i.test(m[0])) continue;
+    const hrefM = m[0].match(/\bhref\s*=\s*["']([^"']+)["']/i);
+    if (!hrefM) continue;
+    const href = hrefM[1].split("?")[0];
+    if (/^(https?:)?\/\//i.test(href)) continue;
+    const p = normPath((gameDir ? gameDir + "/" : "") + href);
+    if (files.has(p)) cssTexts.push([dec.decode(files.get(p)),
+      p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : ""]);
+  }
+  for (const [css, base] of cssTexts) {
+    for (const block of css.matchAll(/@font-face\s*\{([^}]*)\}/gi)) {
+      const fam = block[1].match(/font-family\s*:\s*['"]?([^;'"]+)/i);
+      if (!fam) continue;
+      for (const srcM of block[1].matchAll(/url\(\s*['"]?([^'")]+)/gi)) {
+        const src = srcM[1].split("?")[0].split("#")[0];
+        if (/^(https?:|data:)/i.test(src) || !/\.(ttf|otf)$/i.test(src)) continue;
+        const rel = relFrom(gameDir, normPath((base ? base + "/" : "") + src));
+        if (!rel.startsWith("..")) { info.fonts[fam[1].trim()] = rel; break; }
+      }
+    }
+  }
+
+  // body elements with id (for the [html] section of port.toml)
+  const bodyM = html.match(/<body\b[^>]*>([\s\S]*)/i);
+  if (bodyM) {
+    for (const m of bodyM[1].matchAll(/<([a-zA-Z][\w-]*)\b([^>]*)>/g)) {
+      const tag = m[1].toLowerCase();
+      if (tag === "canvas") continue;
+      const idM = m[2].match(/\bid\s*=\s*["']([^"']+)["']/i);
+      if (!idM) continue;
+      const el = { tag, id: idM[1] };
+      if (tag === "input") {
+        const tM = m[2].match(/\btype\s*=\s*["']([^"']+)["']/i);
+        if (tM) el.type = tM[1];
+      }
+      if (!info.elements.some(e => e.tag === el.tag && e.id === el.id))
+        info.elements.push(el);
+    }
+  }
+
+  const blob = info.scripts.join(" ").toLowerCase();
+  for (const [engine, hints] of ENGINE_HINTS)
+    if (hints.some(h => blob.includes(h))) { info.engine = engine; break; }
+  if (info.engine === "rpgmaker-mv" || info.engine === "rpgmaker-mz") {
+    info.nwjs = true;
+    if (info.width === 640 && info.height === 480) {
+      [info.width, info.height] = info.engine === "rpgmaker-mv" ? [816, 624] : [1280, 720];
+    }
+    info.notes.push(fmt(S.rpgmakerNote, { engine: info.engine.toUpperCase(),
+      width: info.width, height: info.height }));
+  }
+
+  // inventory + compatibility scan
+  let fetchHits = 0, webgl2Hits = 0, wasmHits = 0;
+  let mouseHint = false, keyboardHint = false, gamepadHint = false;
+  if (singleFile) info.notes.push(S.singleNote);
+  for (const [path, data] of files) {
+    if (path.split("/").some(x => x === "__MACOSX" || x === ".git")) continue;
+    if (singleFile && path !== indexRel) continue;
+    info.fileCount++; info.totalSize += data.length;
+    const low = path.toLowerCase();
+    if (low.endsWith(".wasm")) wasmHits++;
+    if (/\.(js|html?)$/.test(low) && data.length <= 4000000) {
+      const text = dec.decode(data);
+      if (text.includes("fetch(")) fetchHits++;
+      if (text.toLowerCase().includes("webgl2")) webgl2Hits++;
+      if (/addEventListener\(['"](mouse|touch|click|pointer)/.test(text)) mouseHint = true;
+      if (/addEventListener\(['"]key(down|up|press)/.test(text) || text.includes("keydown"))
+        keyboardHint = true;
+      if (text.includes("getGamepads")) gamepadHint = true;
+    }
+  }
+  if (fetchHits) info.warnings.push(S.fetchWarn);
+  if (webgl2Hits) info.warnings.push(S.webgl2Warn);
+  if (wasmHits) info.warnings.push(S.wasmWarn);
+  if (mouseHint && !keyboardHint && !gamepadHint) info.warnings.push(S.mouseWarn);
+  if (gamepadHint) info.notes.push(S.gamepadNote);
+  else if (keyboardHint) info.notes.push(S.keyboardNote);
+  if (info.totalSize > 250 * 1024 * 1024)
+    info.warnings.push(fmt(S.bigWarn, { size: humanSize(info.totalSize) }));
+  if (info.width > 1280 || info.height > 720)
+    info.notes.push(fmt(S.hiresNote, { width: info.width, height: info.height }));
+  return info;
+}
+function describe(info, lang) {
+  const S = STR[lang] || STR.en;
+  const lines = [
+    fmt(S.detectedTitle, { title: info.title }),
+    fmt(S.engineLine, { engine: info.engine, nwjs: info.nwjs ? " (nw.js)" : "" }),
+    fmt(S.logicalRes, { width: info.width, height: info.height, canvas: info.canvasId }),
+    fmt(S.filesScripts, { count: info.fileCount, size: humanSize(info.totalSize),
+                          scripts: info.scripts.length })
+  ];
+  for (const n of info.notes) lines.push("• " + n);
+  for (const w of info.warnings) lines.push("⚠ " + w);
+  return lines.join("\n");
+}
+/* ---- r36s-controls.js (same mapping as the desktop app) ---- */
+function controlsJs(lang) {
+  const pt = lang === "pt";
+  const header = pt
+    ? "// r36s-controls.js — gerado pelo HTML2R36S. Pode editar o mapeamento abaixo.\n" +
+      "// Traduz o gamepad (mapeamento padrão) para eventos de teclado, para jogos\n" +
+      "// HTML que só escutam o teclado. Jogos que usam a Gamepad API continuam\n" +
+      "// recebendo o gamepad normalmente (este script não bloqueia nada)."
+    : "// r36s-controls.js — generated by HTML2R36S. You can edit the mapping below.\n" +
+      "// Translates the gamepad (standard mapping) into keyboard events, for HTML\n" +
+      "// games that only listen to the keyboard. Games using the Gamepad API keep\n" +
+      "// receiving the gamepad normally (this script blocks nothing).";
+  return header + `
+(function () {
+  "use strict";
+  if (window.__r36sControls) return;
+  window.__r36sControls = true;
+
+  ${pt ? "// índice do botão (mapeamento padrão) -> tecla" : "// button index (standard mapping) -> key"}
+  var BUTTON_KEYS = {
+    0:  { key: " ",         code: "Space",      keyCode: 32 },  // A  -> ${pt ? "Espaço" : "Space"}
+    1:  { key: "x",         code: "KeyX",       keyCode: 88 },  // B  -> X
+    2:  { key: "z",         code: "KeyZ",       keyCode: 90 },  // X  -> Z
+    3:  { key: "c",         code: "KeyC",       keyCode: 67 },  // Y  -> C
+    4:  { key: "q",         code: "KeyQ",       keyCode: 81 },  // L1 -> Q
+    5:  { key: "e",         code: "KeyE",       keyCode: 69 },  // R1 -> E
+    6:  { key: "Shift",     code: "ShiftLeft",  keyCode: 16 },  // L2 -> Shift
+    7:  { key: "Tab",       code: "Tab",        keyCode: 9 },   // R2 -> Tab
+    8:  { key: "Escape",    code: "Escape",     keyCode: 27 },  // Select -> Esc
+    9:  { key: "Enter",     code: "Enter",      keyCode: 13 },  // Start -> Enter
+    12: { key: "ArrowUp",   code: "ArrowUp",    keyCode: 38 },  // ${pt ? "D-pad cima" : "D-pad up"}
+    13: { key: "ArrowDown", code: "ArrowDown",  keyCode: 40 },  // ${pt ? "D-pad baixo" : "D-pad down"}
+    14: { key: "ArrowLeft", code: "ArrowLeft",  keyCode: 37 },  // ${pt ? "D-pad esquerda" : "D-pad left"}
+    15: { key: "ArrowRight",code: "ArrowRight", keyCode: 39 }   // ${pt ? "D-pad direita" : "D-pad right"}
+  };
+  ${pt ? "// analógico esquerdo -> setas" : "// left stick -> arrow keys"}
+  var AXIS_KEYS = {
+    up:    BUTTON_KEYS[12], down: BUTTON_KEYS[13],
+    left:  BUTTON_KEYS[14], right: BUTTON_KEYS[15]
+  };
+  var DEADZONE = 0.45;
+  var state = {};   ${pt ? "// code -> true enquanto pressionado" : "// code -> true while pressed"}
+
+  function send(type, k) {
+    var ev;
+    try {
+      ev = new KeyboardEvent(type, {
+        key: k.key, code: k.code, keyCode: k.keyCode, which: k.keyCode,
+        bubbles: true, cancelable: true
+      });
+    } catch (e) {
+      ev = document.createEvent("Event");
+      ev.initEvent(type, true, true);
+      ev.key = k.key; ev.code = k.code; ev.keyCode = k.keyCode; ev.which = k.keyCode;
+    }
+    document.dispatchEvent(ev);
+  }
+
+  function setKey(k, down) {
+    if (!!state[k.code] === down) return;
+    state[k.code] = down;
+    send(down ? "keydown" : "keyup", k);
+    if (down && k.key.length === 1) send("keypress", k);
+  }
+
+  function poll() {
+    var pads = (navigator.getGamepads && navigator.getGamepads()) || [];
+    var pad = null;
+    for (var i = 0; i < pads.length; i++) {
+      if (pads[i] && pads[i].connected) { pad = pads[i]; break; }
+    }
+    if (pad) {
+      for (var idx in BUTTON_KEYS) {
+        var b = pad.buttons[idx];
+        setKey(BUTTON_KEYS[idx], !!(b && (b.pressed || b.value > 0.5)));
+      }
+      var ax = pad.axes[0] || 0, ay = pad.axes[1] || 0;
+      ${pt ? "// só usa o analógico se o D-pad daquela direção não estiver ativo,\n      // para não gerar keyup espúrio ao soltar um dos dois"
+           : "// only use the stick if that direction's D-pad is not active,\n      // to avoid a spurious keyup when releasing one of the two"}
+      var dpad = function (i) { var b = pad.buttons[i]; return !!(b && b.pressed); };
+      if (!dpad(14)) setKey(AXIS_KEYS.left, ax < -DEADZONE);
+      if (!dpad(15)) setKey(AXIS_KEYS.right, ax > DEADZONE);
+      if (!dpad(12)) setKey(AXIS_KEYS.up, ay < -DEADZONE);
+      if (!dpad(13)) setKey(AXIS_KEYS.down, ay > DEADZONE);
+    }
+    requestAnimationFrame(poll);
+  }
+  requestAnimationFrame(poll);
+})();
+`;
+}
+/* ---- Port file templates (same as the desktop app) ---- */
+function launcherScript(title, portname, indexRel, lang) {
+  const pt = lang === "pt";
+  const comment = pt ? `${title} — jogo HTML convertido pelo HTML2R36S (runtime quixjs)`
+                     : `${title} — HTML game converted by HTML2R36S (quixjs runtime)`;
+  const missing = pt ? `Arquivos do jogo não encontrados em ports/${portname}/gamedata (veja o README.md)`
+                     : `Game files not found in ports/${portname}/gamedata (see README.md)`;
+  const gptokeyb = pt
+    ? "# o quixjs lê o controle via SDL; o gptokeyb só fornece o atalho de sair\n# (Select + Start)."
+    : "# quixjs reads the controller via SDL; gptokeyb only provides the quit shortcut\n# (Select + Start).";
+  return `#!/bin/bash
+
+XDG_DATA_HOME=\${XDG_DATA_HOME:-$HOME/.local/share}
+
+if [ -d "/opt/system/Tools/PortMaster/" ]; then
+  controlfolder="/opt/system/Tools/PortMaster"
+elif [ -d "/opt/tools/PortMaster/" ]; then
+  controlfolder="/opt/tools/PortMaster"
+elif [ -d "$XDG_DATA_HOME/PortMaster/" ]; then
+  controlfolder="$XDG_DATA_HOME/PortMaster"
+else
+  controlfolder="/roms/ports/PortMaster"
+fi
+
+source $controlfolder/control.txt
+[ -f "\${controlfolder}/mod_\${CFW_NAME}.txt" ] && source "\${controlfolder}/mod_\${CFW_NAME}.txt"
+get_controls
+
+# ${comment}
+
+GAMEDIR=/$directory/ports/${portname}
+cd $GAMEDIR
+
+> "$GAMEDIR/log.txt" && exec > >(tee "$GAMEDIR/log.txt") 2>&1
+
+echo "${title}: quixjs $(cat VERSION 2>/dev/null) on quixjs.\${DEVICE_ARCH} ($CFW_NAME)"
+$controlfolder/device_info.txt 2> /dev/null
+$ESUDO chmod +x "$GAMEDIR/quixjs.\${DEVICE_ARCH}"
+
+export QUIXJS_FONT="$GAMEDIR/fonts/DejaVuSans-Bold.ttf"
+export LD_LIBRARY_PATH="$GAMEDIR/libs.\${DEVICE_ARCH}:$LD_LIBRARY_PATH"
+
+if [ ! -f "$GAMEDIR/gamedata/${indexRel}" ]; then
+  pm_message "${missing}"
+  sleep 8
+  pm_finish
+  exit 1
+fi
+
+${gptokeyb}
+export SDL_GAMECONTROLLERCONFIG="$sdl_controllerconfig"
+export HOTKEY="\${HOTKEY:-guide}"
+if [ -n "$GPTOKEYB2" ]; then
+  $GPTOKEYB2 "quixjs.\${DEVICE_ARCH}" &
+else
+  $GPTOKEYB "quixjs.\${DEVICE_ARCH}" &
+fi
+
+pm_platform_helper "$GAMEDIR/quixjs.\${DEVICE_ARCH}"
+./quixjs.\${DEVICE_ARCH} --launcher -c port.toml
+
+pm_finish
+`;
+}
+const tomlStr = v => JSON.stringify(String(v));
+const tomlList = vs => "[" + vs.map(tomlStr).join(", ") + "]";
+function portToml(info, opts, title, portname, lang) {
+  const pt = lang === "pt";
+  const scripts = [...info.scripts];
+  let libs = [], includes = [], entry = "";
+  if (scripts.length) {
+    entry = scripts[scripts.length - 1];
+    let stillLibs = true;
+    for (const s of scripts.slice(0, -1)) {
+      const base = s.replace(/\\/g, "/");
+      const isLib = ("/" + base).includes("/lib/") || ("/" + base).includes("/libs/") ||
+                    base.startsWith("lib/") || base.startsWith("libs/");
+      if (stillLibs && isLib) libs.push(s);
+      else { stillLibs = false; includes.push(s); }
+    }
+  }
+  if (opts.controls === "auto") {
+    const shim = !info.gameDir ? "../r36s-controls.js"
+      : "../".repeat(info.gameDir.split("/").length + 1) + "r36s-controls.js";
+    includes = [shim, ...includes];
+    if (!entry) { entry = shim; includes = includes.slice(1); }
+  }
+  const L = [
+    pt ? `# port.toml de ${title} — gerado pelo HTML2R36S ${APP_VERSION}`
+       : `# port.toml for ${title} — generated by HTML2R36S ${APP_VERSION}`,
+    pt ? "# Descreve o jogo para o runtime quixjs. Pode editar à mão."
+       : "# Describes the game to the quixjs runtime. You can edit it by hand.",
+    "", "[engine]",
+    `name = ${tomlStr(info.engine)}`,
+    `nwjs = ${info.nwjs ? "true" : "false"}`,
+    `fps = ${opts.fps}`,
+    `scaling = ${tomlStr(opts.scaling || "sharp")}`,
+    `js_memory = 128        ${pt ? "# o R36S tem 1 GB de RAM" : "# the R36S has 1 GB of RAM"}`,
+    "low_memory_mb = 96", "texture_budget = 64"
+  ];
+  if (info.canvasId && info.canvasId !== "canvas")
+    L.push(`canvas_id = ${tomlStr(info.canvasId)}`);
+  L.push("", "[game]",
+    `title = ${tomlStr(title)}`, 'version = "1.0.0"',
+    `id = ${tomlStr(portname)}`, 'rom = "gamedata"',
+    `game_dir = ${tomlStr(info.gameDir)}`,
+    `language = ${tomlStr(pt ? "pt-BR" : "en")}`,
+    `width = ${opts.width}`, `height = ${opts.height}`,
+    `image_scale = "auto"   ${pt ? "# imagens grandes reduzidas p/ caber na tela/RAM"
+                                 : "# large images scaled down to fit the screen/RAM"}`,
+    'image_scale_dirs = [""]', "image_scale_min = 512");
+  if (opts.developer) {
+    L.push(`developer = ${tomlStr(opts.developer)}`,
+           `publisher = ${tomlStr(opts.developer)}`);
+  }
+  L.push(`genres = ${tomlList([opts.genre])}`);
+  if (opts.description) L.push(`desc = ${tomlStr(opts.description)}`);
+  L.push("", "[scripts]",
+    `libs = ${tomlList(libs)}`, `includes = ${tomlList(includes)}`,
+    `entry = ${tomlStr(entry)}`);
+  const fontNames = Object.keys(info.fonts).sort();
+  if (fontNames.length) {
+    L.push("", "[fonts]");
+    for (const f of fontNames) L.push(`${tomlStr(f)} = ${tomlStr(info.fonts[f])}`);
+  }
+  L.push("", "[saves]",
+    'dir = "save"                       # gamedata/save/',
+    'files = ["localstorage.json", "*.rpgsave", "*.rmmzsave"]',
+    `local_storage = "localstorage.json"  ${pt ? "# localStorage salvo em disco"
+                                              : "# localStorage saved to disk"}`,
+    "", "[controls]", "gamepad = true", "vibration = true");
+  if (opts.controls === "launcher") {
+    const a = STR[lang].actions;
+    L.push("",
+      pt ? "# Ações que apertam teclas; associe os botões em Controls no menu inicial do jogo\n# (primeira vez). Máximo de 8 ações."
+         : "# Actions that press keys; bind buttons under Controls in the game's start menu\n# (first run). Maximum of 8 actions.",
+      "[controls.keys]",
+      `"${a[0]}" = "ArrowUp"`, `"${a[1]}" = "ArrowDown"`,
+      `"${a[2]}" = "ArrowLeft"`, `"${a[3]}" = "ArrowRight"`,
+      `"${a[4]}" = "Enter"`, `"${a[5]}" = "Escape"`,
+      `"${a[6]}" = "Z"`, `"${a[7]}" = "X"`);
+  }
+  if (info.elements.length) {
+    L.push("", "[html]", "elements = [");
+    for (const el of info.elements) {
+      const parts = [`tag = ${tomlStr(el.tag)}`, `id = ${tomlStr(el.id)}`];
+      if (el.type) parts.push(`type = ${tomlStr(el.type)}`);
+      L.push("  { " + parts.join(", ") + " },");
+    }
+    L.push("]");
+  }
+  L.push("");
+  return L.join("\n");
+}
+function portJson(title, portname, opts, coverName, lang) {
+  const S = STR[lang];
+  return JSON.stringify({
+    version: 4, name: portname + ".zip",
+    items: [title + ".sh", portname], items_opt: [],
+    attr: {
+      title, porter: ["HTML2R36S"],
+      desc: opts.description || fmt(S.descDefault, { title }),
+      desc_md: null, inst: S.instText, inst_md: null,
+      genres: [opts.genre],
+      image: { screenshot: "screenshot.png", covers: [coverName],
+               thumbnail: null, video: null },
+      rtr: true, exp: false, runtime: null, store: [],
+      availability: "full", reqs: [], arch: ["aarch64"], min_glibc: "2.28"
+    }
+  }, null, 2) + "\n";
+}
+const xmlEsc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+  .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+function gameinfoXml(title, portname, opts, coverName, lang) {
+  const S = STR[lang];
+  const genre = opts.genre.replace("casino/card", "Casino")
+    .replace(/\b\w/g, c => c.toUpperCase());
+  const dev = opts.developer || S.unknownDev;
+  return `<?xml version="1.0" encoding="utf-8"?>
+<gameList>
+  <game>
+    <path>./${xmlEsc(title)}.sh</path>
+    <name>${xmlEsc(title)}</name>
+    <desc>${xmlEsc(opts.description || fmt(S.descDefault, { title }))}</desc>
+    <developer>${xmlEsc(dev)}</developer>
+    <publisher>${xmlEsc(dev)}</publisher>
+    <genre>${xmlEsc(genre)}</genre>
+    <image>./${portname}/${coverName}</image>
+    <thumbnail>./${portname}/screenshot.png</thumbnail>
+  </game>
+</gameList>
+`;
+}
+function readmeMd(info, opts, title, portname, lang) {
+  const pt = lang === "pt";
+  const controls = {
+    auto: pt ? `| Botão | Tecla enviada |
+|---|---|
+| D-pad / analógico esquerdo | Setas |
+| A | Espaço |
+| B | X |
+| X | Z |
+| Y | C |
+| L1 / R1 | Q / E |
+| L2 / R2 | Shift / Tab |
+| Start | Enter |
+| Select | Esc |
+
+O mapeamento fica em \`r36s-controls.js\`, dentro da pasta do port — edite se
+o jogo usar outras teclas. Jogos com Gamepad API também recebem os botões direto.`
+    : `| Button | Key sent |
+|---|---|
+| D-pad / left stick | Arrow keys |
+| A | Space |
+| B | X |
+| X | Z |
+| Y | C |
+| L1 / R1 | Q / E |
+| L2 / R2 | Shift / Tab |
+| Start | Enter |
+| Select | Esc |
+
+The mapping lives in \`r36s-controls.js\`, inside the port folder — edit it
+if the game uses other keys. Games with Gamepad API support also receive
+the buttons directly.`,
+    launcher: pt
+      ? "Na primeira vez, abra **Controls** no menu inicial do jogo e associe um\nbotão a cada ação (Cima, Baixo, Esquerda, Direita, Confirmar, Cancelar,\nAcao Z, Acao X). Fica salvo para as próximas vezes."
+      : "The first time, open **Controls** in the game's start menu and bind a\nbutton to each action (Up, Down, Left, Right, Confirm, Cancel, Action Z,\nAction X). It is saved for the next runs.",
+    gamepad: pt
+      ? "O jogo usa a Gamepad API: os botões do R36S funcionam direto, no\nmapeamento padrão (A/B/X/Y, D-pad, analógicos, L1/R1/L2/R2, Start/Select)."
+      : "The game uses the Gamepad API: the R36S buttons work directly, in the\nstandard mapping (A/B/X/Y, D-pad, sticks, L1/R1/L2/R2, Start/Select)."
+  }[opts.controls];
+  const warnings = info.warnings.length
+    ? `\n## ${STR[lang].warningsTitle}\n\n` +
+      info.warnings.map(w => "- " + w).join("\n") + "\n" : "";
+  if (pt) return `# ${title}
+
+Jogo HTML5 convertido para o R36S com o HTML2R36S. Roda pelo runtime
+[quixjs](${QUIXJS_SOURCE}) (JavaScriptCore + SDL2 + OpenGL ES 2, sem
+navegador), no formato de port do PortMaster.
+
+## Como instalar
+
+1. Copie o arquivo \`${portname}.zip\` (sem extrair) para a pasta
+   \`autoinstall\` do PortMaster no cartão SD:
+   - **ArkOS / dArkOS:** \`roms/tools/PortMaster/autoinstall/\`
+   - **ROCKNIX / AmberELEC:** \`roms/ports/PortMaster/autoinstall/\`
+2. Abra o **PortMaster** no R36S: ele instala o port sozinho.
+3. Reinicie o aparelho (ou atualize a lista de jogos) e abra
+   **${title}** no menu **Ports**.
+
+Alternativa manual: extraia o zip direto na pasta \`ports/\` do cartão
+(\`${title}.sh\` e a pasta \`${portname}/\` lado a lado).
+
+## Controles
+
+${controls}
+
+- **Select + Start:** sai do jogo.
+- **Select + R2:** volta ao menu inicial do port.
+- **Select + R1:** captura de tela (pasta \`screenshots/\` do port).
+- **Select + L1:** lupa (útil para texto pequeno).
+
+## Saves
+
+Ficam em \`ports/${portname}/gamedata/save/\` (incluindo o
+\`localStorage\` do jogo, em \`localstorage.json\`). Faça backup dessa
+pasta ao trocar de cartão ou atualizar o port.
+
+## Problemas
+
+- Tela preta ou o jogo fecha: veja \`ports/${portname}/log.txt\`.
+- O runtime não é um navegador completo: \`fetch()\`, WebGL2,
+  mouse/toque e alguns formatos de áudio/vídeo não funcionam.
+  Canvas 2D, WebGL1, WebAudio (ogg/mp3/wav), Gamepad API e
+  \`localStorage\` funcionam.
+${warnings}
+## Créditos
+
+- Runtime quixjs ${QUIXJS_VERSION} (GPL-3.0), de lowlevel-1989:
+  ${QUIXJS_SOURCE} — licenças em \`licenses/\`.
+- Port gerado pelo HTML2R36S ${APP_VERSION}.
+`;
+  return `# ${title}
+
+HTML5 game converted for the R36S with HTML2R36S. It runs on the
+[quixjs](${QUIXJS_SOURCE}) runtime (JavaScriptCore + SDL2 + OpenGL ES 2, no
+browser), in PortMaster port format.
+
+## How to install
+
+1. Copy the \`${portname}.zip\` file (without extracting it) into
+   PortMaster's \`autoinstall\` folder on the SD card:
+   - **ArkOS / dArkOS:** \`roms/tools/PortMaster/autoinstall/\`
+   - **ROCKNIX / AmberELEC:** \`roms/ports/PortMaster/autoinstall/\`
+2. Open **PortMaster** on the R36S: it installs the port by itself.
+3. Restart the device (or refresh the game list) and open
+   **${title}** in the **Ports** menu.
+
+Manual alternative: extract the zip straight into the card's \`ports/\`
+folder (\`${title}.sh\` and the \`${portname}/\` folder side by side).
+
+## Controls
+
+${controls}
+
+- **Select + Start:** quit the game.
+- **Select + R2:** back to the port's start menu.
+- **Select + R1:** screenshot (the port's \`screenshots/\` folder).
+- **Select + L1:** magnifier (useful for small text).
+
+## Saves
+
+Stored in \`ports/${portname}/gamedata/save/\` (including the game's
+\`localStorage\`, in \`localstorage.json\`). Back up that folder when
+changing cards or updating the port.
+
+## Troubleshooting
+
+- Black screen or the game closes: check \`ports/${portname}/log.txt\`.
+- The runtime is not a full browser: \`fetch()\`, WebGL2, mouse/touch
+  and some audio/video formats do not work. Canvas 2D, WebGL1,
+  WebAudio (ogg/mp3/wav), Gamepad API and \`localStorage\` do work.
+${warnings}
+## Credits
+
+- quixjs ${QUIXJS_VERSION} runtime (GPL-3.0), by lowlevel-1989:
+  ${QUIXJS_SOURCE} — licenses in \`licenses/\`.
+- Port generated by HTML2R36S ${APP_VERSION}.
+`;
+}
+/* ---- Placeholder PNG 640x480 (pure JS; deflate via CompressionStream) ---- */
+async function pngPlaceholder(title) {
+  const w = 640, h = 480;
+  let seed = 7;
+  for (const b of enc.encode(title || "")) seed += b;
+  const top = [18 + seed % 40, 20, 52 + seed % 60];
+  const bottom = [8, 10 + seed % 30, 24];
+  const raw = new Uint8Array(h * (1 + w * 3));
+  let p = 0;
+  for (let y = 0; y < h; y++) {
+    raw[p++] = 0;
+    const t = y / (h - 1);
+    const r = Math.round(top[0] + (bottom[0] - top[0]) * t);
+    const g = Math.round(top[1] + (bottom[1] - top[1]) * t);
+    const b = Math.round(top[2] + (bottom[2] - top[2]) * t);
+    for (let x = 0; x < w; x++) {
+      let px;
+      if (x < 10 || x >= w - 10 || y < 10 || y >= h - 10) px = [240, 180, 60];
+      else if ((x - 320) ** 2 + (y - 200) ** 2 < 90 ** 2) px = [245, 200, 80];
+      else if (y > 330 && y < 345 && x > 120 && x < 520) px = [220, 220, 230];
+      else if (y > 360 && y < 370 && x > 180 && x < 460) px = [150, 160, 190];
+      else px = [r, g, b];
+      raw[p++] = px[0]; raw[p++] = px[1]; raw[p++] = px[2];
+    }
+  }
+  // zlib stream: deflate via CompressionStream, stored blocks as fallback
+  if (typeof CompressionStream !== "undefined") {
+    try {
+      const idat = await streamTransform(raw, new CompressionStream("deflate"));
+      return pngFromIdat(idat);
+    } catch (e) { /* fall through to stored */ }
+  }
+  const blocks = [];
+  let adlerA = 1, adlerB = 0;
+  for (let i = 0; i < raw.length; i++) {
+    adlerA = (adlerA + raw[i]) % 65521;
+    adlerB = (adlerB + adlerA) % 65521;
+  }
+  for (let off = 0; off < raw.length; off += 65535) {
+    const len = Math.min(65535, raw.length - off);
+    const head = new Uint8Array(5);
+    head[0] = (off + len >= raw.length) ? 1 : 0;
+    head[1] = len & 0xFF; head[2] = len >> 8;
+    head[3] = (~len) & 0xFF; head[4] = (~len >> 8) & 0xFF;
+    blocks.push(head, raw.subarray(off, off + len));
+  }
+  const adler = new Uint8Array(4);
+  new DataView(adler.buffer).setUint32(0, ((adlerB << 16) | adlerA) >>> 0);
+  const idat = concatBytes([new Uint8Array([0x78, 0x01]), ...blocks, adler]);
+  return pngFromIdat(idat);
+  function pngFromIdat(idatData) {
+    const chunk = (type, data) => {
+      const out = new Uint8Array(12 + data.length);
+      const dv = new DataView(out.buffer);
+      dv.setUint32(0, data.length);
+      out.set(enc.encode(type), 4);
+      out.set(data, 8);
+      dv.setUint32(8 + data.length, crc32(out.subarray(4, 8 + data.length)));
+      return out;
+    };
+    const ihdr = new Uint8Array(13);
+    const idv = new DataView(ihdr.buffer);
+    idv.setUint32(0, w); idv.setUint32(4, h);
+    ihdr[8] = 8; ihdr[9] = 2;   // 8-bit RGB
+    return concatBytes([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),
+      chunk("IHDR", ihdr), chunk("IDAT", idatData),
+      chunk("IEND", new Uint8Array(0))]);
+  }
+}
+function concatBytes(parts) {
+  const total = parts.reduce((a, p) => a + p.length, 0);
+  const out = new Uint8Array(total);
+  let off = 0;
+  for (const p of parts) { out.set(p, off); off += p.length; }
+  return out;
+}
+/* ---- Build the port zip entries ---- */
+function buildPortEntries(info, opts, runtimeTarFiles, screenshot, cover) {
+  const lang = opts.lang === "pt" ? "pt" : "en";
+  const S = STR[lang];
+  const title = safeTitle(opts.title || info.title, S.myGame);
+  const portname = slugify(opts.portname || title, S.mygameSlug);
+  const o = { ...opts, title, portname,
+    width: opts.width || info.width, height: opts.height || info.height,
+    fps: [30, 60].includes(opts.fps) ? opts.fps : 60,
+    genre: GENRES.includes(opts.genre) ? opts.genre : "other",
+    controls: ["auto", "launcher", "gamepad"].includes(opts.controls)
+      ? opts.controls : "auto" };
+  const entries = [];
+  const add = (name, data, mode) =>
+    entries.push({ name, data: typeof data === "string" ? enc.encode(data) : data,
+                   mode: mode || 0o644 });
+  add(title + ".sh", launcherScript(title, portname, info.indexRel, lang), 0o755);
+  const skip = new Set(["__MACOSX", ".git", "node_modules"]);
+  for (const [path, data] of [...info.files].sort((a, b) => a[0] < b[0] ? -1 : 1)) {
+    const parts = path.split("/");
+    if (parts.some(x => skip.has(x))) continue;
+    const base = parts[parts.length - 1];
+    if (base === ".DS_Store" || base === "Thumbs.db") continue;
+    if (info.singleFile && path !== info.indexRel) continue;
+    add(portname + "/gamedata/" + path, data);
+  }
+  for (const [name, code] of Object.entries(info.inlineScripts))
+    add(portname + "/gamedata/" + (info.gameDir ? info.gameDir + "/" : "") + name,
+        code + "\n");
+  add(portname + "/gamedata/save/.gitkeep", S.saveNote);
+  if (o.controls === "auto") add(portname + "/r36s-controls.js", controlsJs(lang));
+  if (runtimeTarFiles) entries.push(...runtimeEntries(runtimeTarFiles, portname));
+  else add(portname + "/VERSION", QUIXJS_VERSION + "\n");
+  let coverName = "cover.png";
+  if (cover && cover.data) {
+    coverName = "cover." + (cover.ext === "jpg" ? "jpg" : "png");
+    add(portname + "/" + coverName, cover.data);
+    add(portname + "/screenshot.png", cover.data);
+  } else {
+    const shot = screenshot;   // caller passes canvas/pngPlaceholder bytes
+    add(portname + "/screenshot.png", shot);
+    add(portname + "/cover.png", shot);
+  }
+  add(portname + "/port.toml", portToml(info, o, title, portname, lang));
+  add(portname + "/port.json", portJson(title, portname, o, coverName, lang));
+  add(portname + "/gameinfo.xml", gameinfoXml(title, portname, o, coverName, lang));
+  add(portname + "/README.md", readmeMd(info, o, title, portname, lang));
+  return { entries, title, portname };
+}
+const HTML2R36S = { APP_VERSION, QUIXJS_VERSION, QUIXJS_URL, GENRES, GENRE_LABELS,
+  STR, crc32, readZip, writeZip, parseTar, gunzip, runtimeEntries,
+  analyzeGame, describe, controlsJs, launcherScript, portToml, portJson,
+  gameinfoXml, readmeMd, pngPlaceholder, buildPortEntries, slugify, safeTitle,
+  humanSize };
+if (typeof globalThis !== "undefined") globalThis.HTML2R36S = HTML2R36S;
+/* === CORE END === */
+</script>
+<script type="text/plain" id="runtime-b64">__RUNTIME_B64__</script>
+<script>
+"use strict";
+const UI = {
+  en: {
+    subtitle: "HTML5 games → PortMaster ports for the R36S",
+    language: "Language:", step1: "1. Select the HTML game",
+    choose: "📁 Choose game .zip or .html",
+    step2: "2. Adjust the port details", title: "Title:",
+    portname: "Port name (lowercase, no spaces):", width: "Width:", height: "Height:",
+    controls: "Controls:", genre: "Genre:", developer: "Developer (optional):",
+    description: "Description (optional):", cover: "Cover image (optional, png/jpg):",
+    advanced: "Advanced: runtime download URL",
+    runtimeUrl: "quixjs runtime URL (only used if the embedded copy fails):",
+    runtimeHint: "The quixjs runtime is embedded in this page, so converting works offline. This URL is only a fallback.",
+    step3: "3. Convert and download", convert: "Convert for the R36S",
+    installHint: "Copy the downloaded zip (without extracting it) into PortMaster's autoinstall folder on the R36S card (ArkOS: roms/tools/PortMaster/autoinstall/; ROCKNIX/AmberELEC: roms/ports/PortMaster/autoinstall/), open PortMaster, then restart the device.",
+    controlsAuto: "Automatic: buttons become keys (recommended)",
+    controlsLauncher: "Bind buttons in the game's menu",
+    controlsGamepad: "Direct Gamepad API (game already supports a controller)",
+    reading: "Reading and analyzing the game…",
+    extractingRuntime: "Extracting the embedded quixjs runtime…",
+    downloadingRuntime: "Embedded runtime failed; downloading it…",
+    packing: "Packing the port zip… ({done}/{total})",
+    done: "✔ Port created: {name} ({size}). Check your downloads.",
+    noDecompress: "This browser does not support DecompressionStream, which is needed to unzip the game and the runtime. Use a recent Chrome, Edge, Firefox or Safari (16.4+).",
+    error: "Error: {message}"
+  },
+  pt: {
+    subtitle: "Jogos HTML5 → ports do PortMaster para o R36S",
+    language: "Idioma:", step1: "1. Selecione o jogo HTML",
+    choose: "📁 Escolher .zip ou .html do jogo",
+    step2: "2. Ajuste os detalhes do port", title: "Título:",
+    portname: "Nome do port (minúsculas, sem espaços):", width: "Largura:", height: "Altura:",
+    controls: "Controles:", genre: "Gênero:", developer: "Desenvolvedor (opcional):",
+    description: "Descrição (opcional):", cover: "Imagem de capa (opcional, png/jpg):",
+    advanced: "Avançado: URL de download do runtime",
+    runtimeUrl: "URL do runtime quixjs (só usada se a cópia embutida falhar):",
+    runtimeHint: "O runtime quixjs está embutido nesta página, então a conversão funciona offline. Esta URL é só uma reserva.",
+    step3: "3. Converter e baixar", convert: "Converter para o R36S",
+    installHint: "Copie o zip baixado (sem extrair) para a pasta autoinstall do PortMaster no cartão do R36S (ArkOS: roms/tools/PortMaster/autoinstall/; ROCKNIX/AmberELEC: roms/ports/PortMaster/autoinstall/), abra o PortMaster e reinicie o aparelho.",
+    controlsAuto: "Automático: botões viram teclas (recomendado)",
+    controlsLauncher: "Associar botões no menu do jogo",
+    controlsGamepad: "Gamepad API direto (jogo já suporta controle)",
+    reading: "Lendo e analisando o jogo…",
+    extractingRuntime: "Extraindo o runtime quixjs embutido…",
+    downloadingRuntime: "Runtime embutido falhou; baixando…",
+    packing: "Empacotando o zip do port… ({done}/{total})",
+    done: "✔ Port criado: {name} ({size}). Veja seus downloads.",
+    noDecompress: "Este navegador não suporta DecompressionStream, necessário para descompactar o jogo e o runtime. Use um Chrome, Edge, Firefox ou Safari recente (16.4+).",
+    error: "Erro: {message}"
+  }
+};
+let lang = "en", info = null, gameFileName = "", coverData = null, lastFiles = null;
+const $ = id => document.getElementById(id);
+const t = (key, o) => (UI[lang][key] || key).replace(/\{(\w+)\}/g,
+  (m, k) => (o && k in o) ? o[k] : m);
+function setStatus(msg, isError) {
+  $("status").textContent = msg || "";
+  $("status").className = isError ? "error" : "";
+}
+function applyLang() {
+  document.documentElement.lang = lang === "pt" ? "pt-BR" : "en";
+  document.querySelectorAll("[data-i18n]").forEach(el => {
+    el.textContent = t(el.dataset.i18n);
+  });
+  const c = $("controls");
+  c.options[0].textContent = t("controlsAuto");
+  c.options[1].textContent = t("controlsLauncher");
+  c.options[2].textContent = t("controlsGamepad");
+  const genreSel = $("genre"), prev = genreSel.value || "other";
+  genreSel.innerHTML = "";
+  for (const g of HTML2R36S.GENRES) {
+    const opt = document.createElement("option");
+    opt.value = g; opt.textContent = HTML2R36S.GENRE_LABELS[lang][g];
+    genreSel.appendChild(opt);
+  }
+  genreSel.value = prev;
+  if (info) showReport();
+}
+function showReport() {
+  const r = $("report");
+  r.style.display = "block";
+  r.textContent = HTML2R36S.describe(info, lang);
+}
+$("lang").addEventListener("change", e => {
+  lang = e.target.value;
+  if (lastFiles) {   // re-analyze so notes/warnings follow the language
+    try { info = HTML2R36S.analyzeGame(lastFiles, gameFileName, lang); }
+    catch (err) { /* keep previous info */ }
+  }
+  applyLang();
+});
+$("runtimeurl").value = HTML2R36S.QUIXJS_URL;
+applyLang();
+if (typeof DecompressionStream === "undefined") setStatus(t("noDecompress"), true);
+
+$("gamefile").addEventListener("change", async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  gameFileName = file.name;
+  $("filename").textContent = file.name + " (" + HTML2R36S.humanSize(file.size) + ")";
+  setStatus(t("reading"));
+  $("convert").disabled = true;
+  try {
+    const buf = new Uint8Array(await file.arrayBuffer());
+    let files;
+    if (/\.html?$/i.test(file.name)) files = new Map([[file.name, buf]]);
+    else files = await HTML2R36S.readZip(buf);
+    lastFiles = files;
+    info = HTML2R36S.analyzeGame(files, file.name, lang);
+    $("title").value = info.title;
+    $("portname").value = HTML2R36S.slugify(info.title, HTML2R36S.STR[lang].mygameSlug);
+    $("width").value = info.width;
+    $("height").value = info.height;
+    showReport();
+    setStatus("");
+    $("convert").disabled = false;
+  } catch (err) {
+    info = null;
+    $("report").style.display = "none";
+    setStatus(t("error", { message: err.message }), true);
+  }
+});
+$("title").addEventListener("input", e => {
+  $("portname").value = HTML2R36S.slugify(e.target.value, HTML2R36S.STR[lang].mygameSlug);
+});
+$("cover").addEventListener("change", async e => {
+  const file = e.target.files[0];
+  coverData = file ? { data: new Uint8Array(await file.arrayBuffer()),
+    ext: /\.jpe?g$/i.test(file.name) ? "jpg" : "png" } : null;
+});
+function canvasScreenshot(title) {
+  return new Promise(resolve => {
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = 640; canvas.height = 480;
+      const ctx = canvas.getContext("2d");
+      const grad = ctx.createLinearGradient(0, 0, 0, 480);
+      grad.addColorStop(0, "#23234a"); grad.addColorStop(1, "#0a0a18");
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, 640, 480);
+      ctx.strokeStyle = "#f0b43c"; ctx.lineWidth = 10;
+      ctx.strokeRect(5, 5, 630, 470);
+      ctx.fillStyle = "#f5c850";
+      ctx.beginPath(); ctx.arc(320, 190, 80, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#f0f0f5";
+      ctx.font = "bold 40px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      const words = title.split(" "), lines = [];
+      let line = "";
+      for (const w of words) {
+        if ((line + " " + w).trim().length > 22 && line) { lines.push(line); line = w; }
+        else line = (line + " " + w).trim();
+      }
+      if (line) lines.push(line);
+      lines.slice(0, 3).forEach((l, i) => ctx.fillText(l, 320, 340 + i * 48, 580));
+      canvas.toBlob(async blob => {
+        resolve(blob ? new Uint8Array(await blob.arrayBuffer()) : null);
+      }, "image/png");
+    } catch (err) { resolve(null); }
+  });
+}
+let runtimeCache = null;
+async function getRuntime() {
+  if (runtimeCache) return runtimeCache;
+  setStatus(t("extractingRuntime"));
+  try {
+    const b64 = $("runtime-b64").textContent.replace(/\s+/g, "");
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    runtimeCache = HTML2R36S.parseTar(await HTML2R36S.gunzip(bytes));
+  } catch (err) {
+    setStatus(t("downloadingRuntime"));
+    const resp = await fetch($("runtimeurl").value.trim());
+    if (!resp.ok) throw new Error("runtime download failed: HTTP " + resp.status);
+    const bytes = new Uint8Array(await resp.arrayBuffer());
+    runtimeCache = HTML2R36S.parseTar(await HTML2R36S.gunzip(bytes));
+  }
+  return runtimeCache;
+}
+$("convert").addEventListener("click", async () => {
+  if (!info) return;
+  $("convert").disabled = true;
+  try {
+    const opts = {
+      lang, title: $("title").value, portname: $("portname").value,
+      width: parseInt($("width").value, 10) || 0,
+      height: parseInt($("height").value, 10) || 0,
+      fps: parseInt($("fps").value, 10),
+      controls: $("controls").value, genre: $("genre").value,
+      developer: $("developer").value.trim(),
+      description: $("description").value.trim()
+    };
+    const runtime = await getRuntime();
+    let shot = null;
+    if (!coverData) {
+      const shotTitle = HTML2R36S.safeTitle(opts.title || info.title);
+      shot = await canvasScreenshot(shotTitle) ||
+             await HTML2R36S.pngPlaceholder(shotTitle);
+    }
+    const { entries, portname } =
+      HTML2R36S.buildPortEntries(info, opts, runtime, shot, coverData);
+    const blob = await HTML2R36S.writeZip(entries, (done, total) => {
+      if (done === total || done % 10 === 0)
+        setStatus(t("packing", { done, total }));
+    });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = portname + ".zip";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+    setStatus(t("done", { name: portname + ".zip",
+                          size: HTML2R36S.humanSize(blob.size) }));
+  } catch (err) {
+    setStatus(t("error", { message: err.message }), true);
+  } finally {
+    $("convert").disabled = false;
+  }
+});
+</script>
+</body>
+</html>
