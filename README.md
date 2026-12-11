@@ -1,118 +1,148 @@
-# HTML2R36S — conversor de jogos HTML para o R36S (PortMaster)
+**English** · [Português](README.pt-BR.md)
 
-Aplicativo Linux (`.AppImage`, interface **GTK4**) que converte um jogo
-HTML5 em um port do **PortMaster** para o **R36S** (RK3326, ARM64, tela
-640×480, 1 GB de RAM). A interface gráfica pede glibc ≥ 2.39 (Ubuntu
-24.04+, Debian 13, Arch/CachyOS, Fedora 40+); a linha de comando roda em
-sistemas mais antigos. Dá pra arrastar a pasta/zip do jogo pra janela.
+# HTML2R36S — HTML5 game converter for the R36S (PortMaster)
 
-O jogo convertido roda pelo runtime **quixjs** (JavaScriptCore + SDL2 +
-OpenGL ES 2, sem navegador e sem X11), embutido em cada port gerado —
-o mesmo runtime dos ports oficiais de RPG Maker MV/MZ, Construct,
-GDevelop, Phaser, PixiJS e three.js do PortMaster.
+A Linux app (`.AppImage`, **GTK4** interface) that converts an HTML5 game
+into a **PortMaster** port for the **R36S** handheld (RK3326, ARM64,
+640×480 screen, 1 GB RAM). The graphical interface needs glibc ≥ 2.39
+(Ubuntu 24.04+, Debian 13, Arch/CachyOS, Fedora 40+); the command line
+runs on older systems too. You can drag the game folder/zip onto the
+window.
 
-## Como usar o conversor
+Converted games run on the **quixjs** runtime (JavaScriptCore + SDL2 +
+OpenGL ES 2, no browser and no X11), embedded in every generated port —
+the same runtime used by the official PortMaster ports of RPG Maker
+MV/MZ, Construct, GDevelop, Phaser, PixiJS and three.js games.
+
+## Using the converter
+
+Download the AppImage from the
+[latest release](https://github.com/heitorlinux326-cloud/R36shtmlconverttool/releases/latest),
+then:
 
 ```bash
 chmod +x HTML2R36S-1.0.0-x86_64.AppImage
 ./HTML2R36S-1.0.0-x86_64.AppImage
 ```
 
-1. Selecione a **pasta do jogo**, um **.zip** (ex.: export HTML5 do itch.io)
-   ou um **.html único**.
-2. Confira o relatório de compatibilidade e ajuste título, resolução,
-   FPS (30 é mais estável em jogos pesados), gênero e controles.
-3. Clique em **Converter para o R36S** e salve o `.zip` do port.
+1. Pick the **game folder**, a **.zip** (e.g. an HTML5 export from
+   itch.io) or a **single .html** file.
+2. Check the compatibility report and adjust title, resolution, FPS
+   (30 is more stable for heavy games), genre and controls.
+3. Click **Converter para o R36S** ("Convert for the R36S") and save the
+   port `.zip`.
 
-Também funciona por linha de comando:
+It also works from the command line:
 
 ```bash
-./HTML2R36S-1.0.0-x86_64.AppImage ~/jogos/meu-jogo --fps 30 -o meujogo.zip
-./HTML2R36S-1.0.0-x86_64.AppImage jogo.zip --analyze-only   # só o relatório
+./HTML2R36S-1.0.0-x86_64.AppImage ~/games/my-game --fps 30 -o mygame.zip
+./HTML2R36S-1.0.0-x86_64.AppImage game.zip --analyze-only   # report only
 ./HTML2R36S-1.0.0-x86_64.AppImage --help
 ```
 
-> Se o AppImage não abrir com dois cliques, rode pelo terminal. Em distros
-> sem FUSE, use `./HTML2R36S-1.0.0-x86_64.AppImage --appimage-extract-and-run`.
+> On first launch the app installs itself into `~/.cache/html2r36s` and
+> runs from there, so it does not depend on the AppImage FUSE mount
+> (which drops mid-use on some distros). If double-clicking does
+> nothing, run it from a terminal.
 
-## Como instalar o port no R36S
+## Installing the port on the R36S
 
-Copie o `.zip` gerado (**sem extrair**) para a pasta `autoinstall` do
-PortMaster no cartão SD:
+Copy the generated `.zip` (**without extracting it**) into PortMaster's
+`autoinstall` folder on the SD card:
 
-| Firmware | Pasta |
+| Firmware | Folder |
 |---|---|
 | ArkOS / dArkOS | `roms/tools/PortMaster/autoinstall/` |
 | ROCKNIX / AmberELEC | `roms/ports/PortMaster/autoinstall/` |
 
-Abra o **PortMaster** no aparelho (ele instala sozinho), reinicie e abra o
-jogo no menu **Ports**.
+Open **PortMaster** on the device (it installs the port automatically),
+restart, and launch the game from the **Ports** menu.
 
-Alternativa manual: extraia o zip direto na pasta `ports/` do cartão —
-o arquivo `Nome do Jogo.sh` e a pasta `nomedojogo/` ficam lado a lado.
+Manual alternative: extract the zip straight into the card's `ports/`
+folder — the `Game Name.sh` file and the `gamename/` folder sit side by
+side.
 
-### Estrutura do port gerado
+### Generated port layout
 
 ```
-meujogo.zip
-├── Meu Jogo.sh              # aparece no menu Ports
-└── meujogo/
-    ├── port.json             # metadados do PortMaster
-    ├── gameinfo.xml          # metadados do EmulationStation
-    ├── port.toml             # descrição do jogo p/ o quixjs
-    ├── quixjs.aarch64        # runtime ARM64
+mygame.zip
+├── My Game.sh               # shows up in the Ports menu
+└── mygame/
+    ├── port.json             # PortMaster metadata
+    ├── gameinfo.xml          # EmulationStation metadata
+    ├── port.toml             # game description for quixjs
+    ├── quixjs.aarch64        # ARM64 runtime
     ├── libs.aarch64/         # SDL2_ttf, libvpx, libopus
     ├── fonts/  licenses/
     ├── screenshot.png  cover.png  README.md
-    ├── r36s-controls.js      # botões -> teclas (perfil automático)
-    └── gamedata/             # arquivos do jogo + save/
+    ├── r36s-controls.js      # buttons -> keys (automatic profile)
+    └── gamedata/             # game files + save/
 ```
 
-## Controles
+## Controls
 
-No perfil **automático** (recomendado para jogos de teclado):
+With the **automatic** profile (recommended for keyboard games):
 
-| Botão | Tecla |
+| Button | Key |
 |---|---|
-| D-pad / analógico esquerdo | Setas |
-| A / B / X / Y | Espaço / X / Z / C |
+| D-pad / left stick | Arrow keys |
+| A / B / X / Y | Space / X / Z / C |
 | L1 / R1 | Q / E |
 | L2 / R2 | Shift / Tab |
 | Start / Select | Enter / Esc |
 
-O mapeamento fica em `r36s-controls.js` dentro da pasta do port e pode ser
-editado. Jogos com Gamepad API recebem os botões diretamente também.
+The mapping lives in `r36s-controls.js` inside the port folder and can
+be edited. Games using the Gamepad API also receive the buttons
+directly — for those, pick the **"Gamepad API direto"** (direct Gamepad
+API) profile in the converter.
 
-Atalhos do runtime: **Select+Start** sai, **Select+R2** volta ao menu do
-port, **Select+R1** captura a tela, **Select+L1** abre a lupa.
+Runtime shortcuts: **Select+Start** quits, **Select+R2** returns to the
+port menu, **Select+R1** takes a screenshot, **Select+L1** opens the
+magnifier.
 
-Saves (incluindo `localStorage`) ficam em
+Saves (including `localStorage`) are stored in
 `ports/<port>/gamedata/save/`.
 
-## O que funciona / o que não funciona
+## What works / what doesn't
 
-O quixjs **não é um navegador completo**. Em geral funciona bem:
+quixjs is **not a full browser**. In general, these work well:
 
-- Canvas 2D e WebGL1 (OpenGL ES 2)
-- WebAudio com ogg/mp3/wav; `<video>` WebM/MP4
-- Gamepad API, teclado, `localStorage` salvo em disco
+- Canvas 2D and WebGL1 (OpenGL ES 2)
+- WebAudio with ogg/mp3/wav; `<video>` WebM/MP4
+- Gamepad API, keyboard, `localStorage` persisted to disk
 - RPG Maker MV/MZ, Construct 2/3, GDevelop 5, Phaser 2, PixiJS v4,
-  three.js e JavaScript puro
+  three.js and plain JavaScript
 
-Não funciona ou é parcial:
+These don't work, or only partially:
 
-- `fetch()` (use XMLHttpRequest para arquivos locais), WebGL2, WebAssembly
-- Mouse e toque (o R36S não tem nenhum dos dois)
-- HTML/CSS desenhado na tela: só o `<canvas>` aparece — menus em HTML
-  precisam ser refeitos em canvas ou o jogo precisa desenhar tudo nele
+- `fetch()` (use XMLHttpRequest for local files), WebGL2, WebAssembly
+  (so most Unity and Godot HTML5 exports won't run)
+- Mouse and touch (the R36S has neither)
+- HTML/CSS drawn on screen: only the `<canvas>` is shown — HTML menus
+  need to be redrawn in canvas, or the game must draw everything there
 
-O conversor avisa no relatório quando detecta esses casos.
+The converter warns you in its report when it detects these cases.
 
-## Créditos e licenças
+## Building from source
 
-- **quixjs 0.7.0** (GPL-3.0), de lowlevel-1989 —
+You need, in a `research/` folder (not in this repo):
+
+- `research/pbs/python/` — python-build-standalone 3.12 x86_64
+- `research/appimagetool-x86_64.AppImage`
+- `src/assets/runtime-aarch64/` — the quixjs 0.7.0 aarch64 release
+  tarball contents (`quixjs` renamed to `quixjs.aarch64`, `libs` to
+  `libs.aarch64`)
+- GTK4 + PyGObject installed on the build system (Ubuntu 24.04):
+  `sudo apt install python3-gi python3-cairo gir1.2-gtk-4.0
+  adwaita-icon-theme librsvg2-common`
+
+Then run `./build_appimage.sh`.
+
+## Credits and licenses
+
+- **quixjs 0.7.0** (GPL-3.0) by lowlevel-1989 —
   https://github.com/lowlevel-1989/quixjs
-  (código-fonte do runtime; licenças completas vão em `licenses/` de
-  cada port e dentro do AppImage)
-- Python (PSF) e GTK4 embutido no AppImage.
-- HTML2R36S: código em `src/html2r36s.py`.
+  (runtime source code; full licenses ship in each port's `licenses/`
+  folder and inside the AppImage)
+- Python (PSF) and GTK4 embedded in the AppImage.
+- HTML2R36S itself is GPL-3.0; source in `src/html2r36s.py`.
