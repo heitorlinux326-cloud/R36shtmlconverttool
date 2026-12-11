@@ -13,7 +13,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION="1.2.0"
+VERSION="1.2.1"
 APPDIR="build/HTML2R36S.AppDir"
 OUT="dist/HTML2R36S-${VERSION}-x86_64.AppImage"
 SYS_LIB="/usr/lib/x86_64-linux-gnu"

@@ -21,8 +21,8 @@ Download the AppImage from the
 then:
 
 ```bash
-chmod +x HTML2R36S-1.2.0-x86_64.AppImage
-./HTML2R36S-1.2.0-x86_64.AppImage
+chmod +x HTML2R36S-1.2.1-x86_64.AppImage
+./HTML2R36S-1.2.1-x86_64.AppImage
 ```
 
 1. Pick the **game folder**, a **.zip** (e.g. an HTML5 export from
@@ -35,9 +35,9 @@ chmod +x HTML2R36S-1.2.0-x86_64.AppImage
 It also works from the command line:
 
 ```bash
-./HTML2R36S-1.2.0-x86_64.AppImage ~/games/my-game --fps 30 -o mygame.zip
-./HTML2R36S-1.2.0-x86_64.AppImage game.zip --analyze-only   # report only
-./HTML2R36S-1.2.0-x86_64.AppImage --help
+./HTML2R36S-1.2.1-x86_64.AppImage ~/games/my-game --fps 30 -o mygame.zip
+./HTML2R36S-1.2.1-x86_64.AppImage game.zip --analyze-only   # report only
+./HTML2R36S-1.2.1-x86_64.AppImage --help
 ```
 
 The interface is in English by default; use the language selector in
@@ -107,6 +107,12 @@ listen to the mouse. It combines with the automatic and Gamepad API
 profiles (with automatic, A/B/L2/R2 and the stick stop sending keys;
 D-pad, X, Y, L1, R1, Start and Select still do). The shim lives in
 `r36s-mouse.js` inside the port folder.
+
+> 1.2.1 fixes the analog mouse not responding on the R36S: events are
+> now delivered to the canvas, body, document and window (quixjs does
+> not bubble them), touch equivalents were added, and the cursor arrow
+> is drawn onto the game canvas itself. Coordinates also match
+> engines that convert from pageX/CSS size (e.g. GDevelop).
 
 Runtime shortcuts: **Select+Start** quits, **Select+R2** returns to the
 port menu, **Select+R1** takes a screenshot, **Select+L1** opens the
