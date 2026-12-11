@@ -14,8 +14,8 @@ GDevelop, Phaser, PixiJS e three.js do PortMaster.
 ## Como usar o conversor
 
 ```bash
-chmod +x HTML2R36S-1.1.0-x86_64.AppImage
-./HTML2R36S-1.1.0-x86_64.AppImage
+chmod +x HTML2R36S-1.1.1-x86_64.AppImage
+./HTML2R36S-1.1.1-x86_64.AppImage
 ```
 
 1. Selecione a **pasta do jogo**, um **.zip** (ex.: export HTML5 do itch.io)
@@ -27,13 +27,13 @@ chmod +x HTML2R36S-1.1.0-x86_64.AppImage
 Também funciona por linha de comando:
 
 ```bash
-./HTML2R36S-1.1.0-x86_64.AppImage ~/jogos/meu-jogo --fps 30 -o meujogo.zip
-./HTML2R36S-1.1.0-x86_64.AppImage jogo.zip --analyze-only   # só o relatório
-./HTML2R36S-1.1.0-x86_64.AppImage --help
+./HTML2R36S-1.1.1-x86_64.AppImage ~/jogos/meu-jogo --fps 30 -o meujogo.zip
+./HTML2R36S-1.1.1-x86_64.AppImage jogo.zip --analyze-only   # só o relatório
+./HTML2R36S-1.1.1-x86_64.AppImage --help
 ```
 
 > Se o AppImage não abrir com dois cliques, rode pelo terminal. Em distros
-> sem FUSE, use `./HTML2R36S-1.1.0-x86_64.AppImage --appimage-extract-and-run`.
+> sem FUSE, use `./HTML2R36S-1.1.1-x86_64.AppImage --appimage-extract-and-run`.
 
 ## Como instalar o port no R36S
 
@@ -121,10 +121,11 @@ O conversor avisa no relatório quando detecta esses casos.
 ## Compilando o AppImage
 
 Pré-requisitos no Linux x86_64: `python3-gi`, `python3-cairo` e
-`gir1.2-gtk-4.0` instalados, mais os downloads de build em `research/`
-(python-build-standalone 3.12 e appimagetool) e o runtime quixjs aarch64
-em `src/assets/runtime-aarch64/` — detalhes no cabeçalho de
-`build_appimage.sh`. Depois:
+`gir1.2-gtk-4.0` instalados (ex.: `sudo apt install python3-gi
+python3-cairo gir1.2-gtk-4.0` no Ubuntu 24.04). O resto — Python
+embutido (python-build-standalone 3.12), appimagetool e o runtime
+quixjs aarch64 — o script baixa sozinho na primeira vez, então um
+clone novo compila direto:
 
 ```bash
 bash build_appimage.sh

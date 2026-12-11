@@ -42,7 +42,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape as xml_escape
 
 APP_NAME = "HTML2R36S"
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.1.1"
 QUIXJS_VERSION = "0.7.0"
 QUIXJS_URL = (
     "https://github.com/lowlevel-1989/quixjs/releases/download/"
@@ -674,14 +674,31 @@ def _runtime_from_tarball(tar_path, dest):
 
 
 def ensure_runtime(log=lambda msg: None):
-    """Devolve a pasta com quixjs.aarch64, libs.aarch64/, fonts/, licenses/."""
-    assets = assets_dir()
-    if assets:
-        return assets / "runtime-aarch64"
+    """Devolve a pasta com quixjs.aarch64, libs.aarch64/, fonts/, licenses/.
+
+    O runtime embutido é copiado para o cache na primeira vez: dentro do
+    AppImage ele fica num mount FUSE temporário (/tmp/.mount_*) que pode
+    cair no meio da conversão (Erro 107, "ponto final de transporte não
+    está conectado"). Com a cópia em ~/.cache isso não acontece; se a
+    cópia falhar, baixa o runtime da release oficial.
+    """
     cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "html2r36s"
     runtime = cache / f"runtime-aarch64-{QUIXJS_VERSION}"
-    if (runtime / "quixjs.aarch64").is_file():
+    if (runtime / "quixjs.aarch64").is_file() and (runtime / "libs.aarch64").is_dir():
         return runtime
+    assets = assets_dir()
+    if assets:
+        try:
+            cache.mkdir(parents=True, exist_ok=True)
+            tmp = cache / f".runtime-tmp-{os.getpid()}"
+            shutil.rmtree(tmp, ignore_errors=True)
+            shutil.copytree(assets / "runtime-aarch64", tmp)
+            shutil.rmtree(runtime, ignore_errors=True)
+            tmp.rename(runtime)
+            return runtime
+        except OSError as exc:
+            log(f"Não consegui copiar o runtime embutido ({exc}); "
+                "tentando baixar…")
     log(f"Runtime quixjs não embutido; baixando a versão {QUIXJS_VERSION} (aarch64)…")
     cache.mkdir(parents=True, exist_ok=True)
     tar_path = cache / f"quixjs-{QUIXJS_VERSION}-linux-aarch64.tar.gz"
