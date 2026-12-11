@@ -16,8 +16,8 @@ GDevelop, Phaser, PixiJS e three.js do PortMaster.
 ## Como usar o conversor
 
 ```bash
-chmod +x HTML2R36S-1.1.0-x86_64.AppImage
-./HTML2R36S-1.1.0-x86_64.AppImage
+chmod +x HTML2R36S-1.2.0-x86_64.AppImage
+./HTML2R36S-1.2.0-x86_64.AppImage
 ```
 
 1. Selecione a **pasta do jogo**, um **.zip** (ex.: export HTML5 do itch.io)
@@ -29,16 +29,16 @@ chmod +x HTML2R36S-1.1.0-x86_64.AppImage
 Também funciona por linha de comando:
 
 ```bash
-./HTML2R36S-1.1.0-x86_64.AppImage ~/jogos/meu-jogo --fps 30 -o meujogo.zip
-./HTML2R36S-1.1.0-x86_64.AppImage jogo.zip --analyze-only   # só o relatório
-./HTML2R36S-1.1.0-x86_64.AppImage --help
+./HTML2R36S-1.2.0-x86_64.AppImage ~/jogos/meu-jogo --fps 30 -o meujogo.zip
+./HTML2R36S-1.2.0-x86_64.AppImage jogo.zip --analyze-only   # só o relatório
+./HTML2R36S-1.2.0-x86_64.AppImage --help
 ```
 
 A interface é em inglês por padrão; use o seletor de idioma no
 cabeçalho da janela ou `--lang pt` para português brasileiro.
 
 > Se o AppImage não abrir com dois cliques, rode pelo terminal. Em distros
-> sem FUSE, use `./HTML2R36S-1.1.0-x86_64.AppImage --appimage-extract-and-run`.
+> sem FUSE, use `./HTML2R36S-1.2.0-x86_64.AppImage --appimage-extract-and-run`.
 
 ## Como instalar o port no R36S
 
@@ -87,6 +87,15 @@ No perfil **automático** (recomendado para jogos de teclado):
 
 O mapeamento fica em `r36s-controls.js` dentro da pasta do port e pode ser
 editado. Jogos com Gamepad API recebem os botões diretamente também.
+
+**Analógico como mouse:** marque *"Analógico como mouse"* (ou passe
+`--mouse` na linha de comando) e o analógico esquerdo move um cursor de
+mouse virtual no jogo — **A** é o clique esquerdo, **B** é o clique
+direito e **L2/R2** são a roda do mouse. Ótimo para jogos e menus que só
+escutam o mouse. Combina com os perfis automático e Gamepad API (no
+automático, A/B/L2/R2 e o analógico param de enviar teclas; D-pad, X, Y,
+L1, R1, Start e Select continuam). O shim fica em `r36s-mouse.js` dentro
+da pasta do port.
 
 Atalhos do runtime: **Select+Start** sai, **Select+R2** volta ao menu do
 port, **Select+R1** captura a tela, **Select+L1** abre a lupa.

@@ -21,8 +21,8 @@ Download the AppImage from the
 then:
 
 ```bash
-chmod +x HTML2R36S-1.1.0-x86_64.AppImage
-./HTML2R36S-1.1.0-x86_64.AppImage
+chmod +x HTML2R36S-1.2.0-x86_64.AppImage
+./HTML2R36S-1.2.0-x86_64.AppImage
 ```
 
 1. Pick the **game folder**, a **.zip** (e.g. an HTML5 export from
@@ -35,9 +35,9 @@ chmod +x HTML2R36S-1.1.0-x86_64.AppImage
 It also works from the command line:
 
 ```bash
-./HTML2R36S-1.1.0-x86_64.AppImage ~/games/my-game --fps 30 -o mygame.zip
-./HTML2R36S-1.1.0-x86_64.AppImage game.zip --analyze-only   # report only
-./HTML2R36S-1.1.0-x86_64.AppImage --help
+./HTML2R36S-1.2.0-x86_64.AppImage ~/games/my-game --fps 30 -o mygame.zip
+./HTML2R36S-1.2.0-x86_64.AppImage game.zip --analyze-only   # report only
+./HTML2R36S-1.2.0-x86_64.AppImage --help
 ```
 
 The interface is in English by default; use the language selector in
@@ -98,6 +98,15 @@ The mapping lives in `r36s-controls.js` inside the port folder and can
 be edited. Games using the Gamepad API also receive the buttons
 directly — for those, pick the **"Gamepad API direto"** (direct Gamepad
 API) profile in the converter.
+
+**Analog stick as mouse:** tick *"Analog stick as mouse"* (or pass
+`--mouse` on the command line) and the left stick moves a virtual mouse
+cursor in the game — **A** is the left click, **B** is the right click
+and **L2/R2** are the mouse wheel. Great for games and menus that only
+listen to the mouse. It combines with the automatic and Gamepad API
+profiles (with automatic, A/B/L2/R2 and the stick stop sending keys;
+D-pad, X, Y, L1, R1, Start and Select still do). The shim lives in
+`r36s-mouse.js` inside the port folder.
 
 Runtime shortcuts: **Select+Start** quits, **Select+R2** returns to the
 port menu, **Select+R1** takes a screenshot, **Select+L1** opens the

@@ -195,9 +195,10 @@ def run_tk_gui():
         controls_labels = [tr("controls_auto"), tr("controls_launcher"),
                            tr("controls_gamepad")]
         controls_var = tk.StringVar(value=controls_labels[0])
-        ttk.Combobox(frame, textvariable=controls_var,
-                     values=controls_labels, state="readonly").grid(
-                         row=row, column=1, sticky="ew", pady=3)
+        controls_combo = ttk.Combobox(
+            frame, textvariable=controls_var,
+            values=controls_labels, state="readonly")
+        controls_combo.grid(row=row, column=1, sticky="ew", pady=3)
         row += 1
 
         add_label(tr("scaling_label"))
@@ -217,6 +218,17 @@ def run_tk_gui():
                         variable=runtime_var).pack(anchor="w")
         ttk.Checkbutton(checks, text=tr("shrink_check"),
                         variable=shrink_var).pack(anchor="w")
+        mouse_var = tk.BooleanVar(value=False)
+        mouse_check = ttk.Checkbutton(checks, text=tr("mouse_check"),
+                                      variable=mouse_var)
+        mouse_check.pack(anchor="w")
+
+        def on_controls(_event=None):
+            # launcher: mouse não se aplica (botões mapeados no menu)
+            mouse_check.configure(
+                state="disabled"
+                if controls_var.get() == controls_labels[1] else "normal")
+        controls_combo.bind("<<ComboboxSelected>>", on_controls)
         row += 1
 
         add_label(tr("cover_label"))
@@ -313,6 +325,7 @@ def run_tk_gui():
                 width=width, height=height, fps=int(fps_var.get()),
                 genre=genre, description=desc_var.get().strip(),
                 developer=dev_var.get().strip(), controls=controls,
+                mouse=mouse_var.get(),
                 scaling=scaling, include_runtime=runtime_var.get(),
                 shrink_images=shrink_var.get(),
                 cover_image=cover_var.get().strip())
