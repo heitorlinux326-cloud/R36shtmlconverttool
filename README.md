@@ -14,8 +14,8 @@ GDevelop, Phaser, PixiJS e three.js do PortMaster.
 ## Como usar o conversor
 
 ```bash
-chmod +x HTML2R36S-1.1.2-x86_64.AppImage
-./HTML2R36S-1.1.2-x86_64.AppImage
+chmod +x HTML2R36S-1.1.3-x86_64.AppImage
+./HTML2R36S-1.1.3-x86_64.AppImage
 ```
 
 1. Selecione a **pasta do jogo**, um **.zip** (ex.: export HTML5 do itch.io)
@@ -27,13 +27,13 @@ chmod +x HTML2R36S-1.1.2-x86_64.AppImage
 Também funciona por linha de comando:
 
 ```bash
-./HTML2R36S-1.1.2-x86_64.AppImage ~/jogos/meu-jogo --fps 30 -o meujogo.zip
-./HTML2R36S-1.1.2-x86_64.AppImage jogo.zip --analyze-only   # só o relatório
-./HTML2R36S-1.1.2-x86_64.AppImage --help
+./HTML2R36S-1.1.3-x86_64.AppImage ~/jogos/meu-jogo --fps 30 -o meujogo.zip
+./HTML2R36S-1.1.3-x86_64.AppImage jogo.zip --analyze-only   # só o relatório
+./HTML2R36S-1.1.3-x86_64.AppImage --help
 ```
 
 > Se o AppImage não abrir com dois cliques, rode pelo terminal. Em distros
-> sem FUSE, use `./HTML2R36S-1.1.2-x86_64.AppImage --appimage-extract-and-run`.
+> sem FUSE, use `./HTML2R36S-1.1.3-x86_64.AppImage --appimage-extract-and-run`.
 
 ## Como instalar o port no R36S
 

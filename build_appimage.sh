@@ -13,7 +13,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION="1.1.2"
+VERSION="1.1.3"
 APPDIR="build/HTML2R36S.AppDir"
 OUT="dist/HTML2R36S-${VERSION}-x86_64.AppImage"
 SYS_LIB="/usr/lib/x86_64-linux-gnu"
@@ -121,25 +121,33 @@ cat > "$APPDIR/AppRun" <<'EOF'
 #!/bin/bash
 HERE="$(dirname "$(readlink -f "$0")")"
 # O mount FUSE do AppImage pode cair no meio do uso em alguns sistemas
-# ("Ponto final de transporte não está conectado" + "Erro no barramento").
-# Na primeira execução, copia o app inteiro para o cache do usuário e
-# roda de lá, sem depender do FUSE. Se a cópia falhar, roda do mount mesmo.
+# ("Ponto final de transporte não está conectado" + "Erro no barramento"),
+# inclusive durante a cópia inicial. Por isso, na primeira execução o
+# AppRun se re-executa com --appimage-extract-and-run (extrai sem FUSE),
+# copia o app para o cache do usuário e roda de lá. Nas próximas, vai
+# direto para a cópia em cache.
 if [ -z "${HTML2R36S_EXTRACTED:-}" ] && [ -n "${APPIMAGE:-}" ]; then
   CACHE_BASE="${XDG_CACHE_HOME:-$HOME/.cache}/html2r36s"
   DEST="$CACHE_BASE/app-__VERSION__"
-  if [ ! -x "$DEST/AppRun" ]; then
-    TMP_DEST="$CACHE_BASE/.app-__VERSION__.tmp.$$"
+  if [ -x "$DEST/AppRun" ]; then
+    HTML2R36S_EXTRACTED=1 exec "$DEST/AppRun" "$@"
+  fi
+  if [ -z "${HTML2R36S_EXTRACT_RUN:-}" ]; then
+    HTML2R36S_EXTRACT_RUN=1 exec "$APPIMAGE" --appimage-extract-and-run "$@"
+  fi
+  # aqui já estamos na cópia extraída (sem FUSE): instala no cache
+  TMP_DEST="$CACHE_BASE/.app-__VERSION__.tmp.$$"
+  rm -rf "$TMP_DEST"
+  if mkdir -p "$TMP_DEST" && cp -a "$HERE/." "$TMP_DEST/" 2>/dev/null; then
+    rm -rf "$DEST"
+    mv "$TMP_DEST" "$DEST" 2>/dev/null || rm -rf "$TMP_DEST"
+  else
     rm -rf "$TMP_DEST"
-    if mkdir -p "$TMP_DEST" && cp -a "$HERE/." "$TMP_DEST/" 2>/dev/null; then
-      rm -rf "$DEST"
-      mv "$TMP_DEST" "$DEST" 2>/dev/null || rm -rf "$TMP_DEST"
-    else
-      rm -rf "$TMP_DEST"
-    fi
   fi
   if [ -x "$DEST/AppRun" ]; then
     HTML2R36S_EXTRACTED=1 exec "$DEST/AppRun" "$@"
   fi
+  # se a cópia falhar, segue rodando da pasta extraída temporária
 fi
 export HTML2R36S_ASSETS="$HERE/usr/share/html2r36s/assets"
 export LD_LIBRARY_PATH="$HERE/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
