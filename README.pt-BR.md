@@ -153,7 +153,7 @@ O quixjs **não é um navegador completo**. Em geral funciona bem:
 Não funciona ou é parcial:
 
 - `fetch()` (use XMLHttpRequest para arquivos locais), WebGL2, WebAssembly
-- Mouse e toque (o R36S não tem nenhum dos dois)
+- Só toque (o R36S não tem tela sensível ao toque; jogos só de mouse precisam da opção "Analógico como mouse")
 - HTML/CSS desenhado na tela: só o `<canvas>` aparece — menus em HTML
   precisam ser refeitos em canvas ou o jogo precisa desenhar tudo nele
 

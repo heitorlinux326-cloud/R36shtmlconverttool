@@ -161,7 +161,7 @@ These don't work, or only partially:
 
 - `fetch()` (use XMLHttpRequest for local files), WebGL2, WebAssembly
   (so most Unity and Godot HTML5 exports won't run)
-- Mouse and touch (the R36S has neither)
+- Touch only (the R36S has no touchscreen; mouse-only games need the "Analog stick as mouse" option)
 - HTML/CSS drawn on screen: only the `<canvas>` is shown — HTML menus
   need to be redrawn in canvas, or the game must draw everything there
 
