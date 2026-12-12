@@ -16,8 +16,8 @@ GDevelop, Phaser, PixiJS e three.js do PortMaster.
 ## Como usar o conversor
 
 ```bash
-chmod +x HTML2R36S-1.2.1-x86_64.AppImage
-./HTML2R36S-1.2.1-x86_64.AppImage
+chmod +x HTML2R36S-1.2.2-x86_64.AppImage
+./HTML2R36S-1.2.2-x86_64.AppImage
 ```
 
 1. Selecione a **pasta do jogo**, um **.zip** (ex.: export HTML5 do itch.io)
@@ -29,16 +29,16 @@ chmod +x HTML2R36S-1.2.1-x86_64.AppImage
 Também funciona por linha de comando:
 
 ```bash
-./HTML2R36S-1.2.1-x86_64.AppImage ~/jogos/meu-jogo --fps 30 -o meujogo.zip
-./HTML2R36S-1.2.1-x86_64.AppImage jogo.zip --analyze-only   # só o relatório
-./HTML2R36S-1.2.1-x86_64.AppImage --help
+./HTML2R36S-1.2.2-x86_64.AppImage ~/jogos/meu-jogo --fps 30 -o meujogo.zip
+./HTML2R36S-1.2.2-x86_64.AppImage jogo.zip --analyze-only   # só o relatório
+./HTML2R36S-1.2.2-x86_64.AppImage --help
 ```
 
 A interface é em inglês por padrão; use o seletor de idioma no
 cabeçalho da janela ou `--lang pt` para português brasileiro.
 
 > Se o AppImage não abrir com dois cliques, rode pelo terminal. Em distros
-> sem FUSE, use `./HTML2R36S-1.2.1-x86_64.AppImage --appimage-extract-and-run`.
+> sem FUSE, use `./HTML2R36S-1.2.2-x86_64.AppImage --appimage-extract-and-run`.
 
 ## Como instalar o port no R36S
 
@@ -103,6 +103,14 @@ da pasta do port.
 > setinha do cursor é desenhada no próprio canvas do jogo. As
 > coordenadas também batem com engines que convertem a partir de
 > pageX/tamanho CSS (ex.: GDevelop).
+>
+> A 1.2.2 é uma versão de correções de uma auditoria completa: os
+> eventos de teclado agora chegam a canvas/body/document/window
+> como os de mouse, injeção de shell pelo título do jogo é escapada,
+> zip-slip na versão mobile é bloqueado, zip/package.json
+> corrompidos não crasham mais, resoluções inválidas e capas falsas
+> são rejeitadas, e vários casos de borda foram corrigidos nas
+> versões Linux, Windows e mobile.
 
 Atalhos do runtime: **Select+Start** sai, **Select+R2** volta ao menu do
 port, **Select+R1** captura a tela, **Select+L1** abre a lupa.

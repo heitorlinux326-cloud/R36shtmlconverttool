@@ -34,6 +34,7 @@ import struct
 import sys
 import tempfile
 import unicodedata
+import urllib.parse
 import urllib.request
 import zipfile
 import zlib
@@ -42,7 +43,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape as xml_escape
 
 APP_NAME = "HTML2R36S"
-APP_VERSION = "1.2.1"
+APP_VERSION = "1.2.2"
 QUIXJS_VERSION = "0.7.0"
 QUIXJS_URL = (
     "https://github.com/lowlevel-1989/quixjs/releases/download/"
@@ -93,6 +94,7 @@ TR = {
         "mygame_slug": "mygame",
         "not_found": "Not found: {path}",
         "select_input": "Select a game folder, a .zip file or an .html file.",
+        "bad_zip": "That .zip file is corrupt or not a zip at all.",
         "no_index": "No index.html found in that folder/zip. Select the "
                     "game's root folder (the one containing index.html).",
         "nwjs_note": "package.json detected: nw.js mode on "
@@ -288,6 +290,7 @@ changing cards or updating the port.
                      "with the auto and gamepad profiles",
         "mouse_check": "Analog stick as mouse (A = click, B = right "
                        "click, L2/R2 = wheel)",
+        "cover_invalid": "Cover image not found or not a valid PNG/JPEG; using the generated cover instead.",
         "mouse_launcher_ignored": "Analog-stick mouse ignored with the "
                                   "launcher profile (bind buttons in "
                                   "the game's menu instead).",
@@ -379,6 +382,7 @@ Start and Select still do).""",
         "not_found": "Não encontrei: {path}",
         "select_input": "Selecione uma pasta do jogo, um arquivo .zip ou "
                         "um .html.",
+        "bad_zip": "Esse .zip está corrompido ou nem é um zip.",
         "no_index": "Não achei nenhum index.html nessa pasta/zip. "
                     "Selecione a pasta raiz do jogo HTML (a que contém o "
                     "index.html).",
@@ -577,6 +581,7 @@ cartão ou atualizar o port.
                      "roda); funciona com os perfis auto e gamepad",
         "mouse_check": "Analógico como mouse (A = clique, B = clique "
                        "direito, L2/R2 = roda)",
+        "cover_invalid": "Imagem de capa não encontrada ou não é PNG/JPEG válido; usando a capa gerada.",
         "mouse_launcher_ignored": "Mouse no analógico ignorado com o "
                                   "perfil launcher (mapeie os botões "
                                   "no menu do jogo).",
@@ -685,9 +690,11 @@ def slugify(text, fallback=None):
 def safe_title(text, fallback=None):
     if fallback is None:
         fallback = tr("my_game")
-    text = re.sub(r'[\\/:*?"<>|]', "", (text or "")).strip()
+    text = re.sub(r'[\\/:*?"<>|]', "", str(text or ""))
+    text = re.sub(r"[\x00-\x1f\x7f]", " ", text).strip()
     text = re.sub(r"\s+", " ", text)
-    return text[:60] or fallback
+    text = text[:60].strip()
+    return text if re.search(r"[0-9A-Za-zÀ-￿]", text) else fallback
 
 
 def toml_str(value):
@@ -696,6 +703,11 @@ def toml_str(value):
 
 def toml_list(values):
     return "[" + ", ".join(toml_str(v) for v in values) + "]"
+
+
+def xml_safe(text):
+    """Remove caracteres de controle que invalidam o XML."""
+    return re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", str(text or ""))
 
 
 def human_size(n):
@@ -850,7 +862,7 @@ def _find_index(root):
     candidates = []
     for dirpath, dirnames, filenames in os.walk(root):
         rel = Path(dirpath).relative_to(root)
-        if len(rel.parts) > 3:
+        if len(rel.parts) > 6:
             dirnames[:] = []
             continue
         dirnames[:] = [d for d in dirnames if not d.startswith(".")
@@ -874,12 +886,16 @@ def _find_index(root):
 def _extract_zip(path):
     tmp = tempfile.mkdtemp(prefix="html2r36s-")
     root = Path(tmp)
-    with zipfile.ZipFile(path) as z:
-        for member in z.infolist():
-            dest = (root / member.filename).resolve()
-            if not str(dest).startswith(str(root.resolve())):
-                continue  # zip slip
-            z.extract(member, root)
+    try:
+        with zipfile.ZipFile(path) as z:
+            for member in z.infolist():
+                dest = (root / member.filename).resolve()
+                if not dest.is_relative_to(root.resolve()):
+                    continue  # zip slip
+                z.extract(member, root)
+    except (zipfile.BadZipFile, RuntimeError, OSError) as exc:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise ValueError(tr("bad_zip")) from exc
     # zip com uma única pasta dentro: usa ela como raiz
     entries = [p for p in root.iterdir() if p.name != "__MACOSX"]
     if len(entries) == 1 and entries[0].is_dir() and not (root / "index.html").exists():
@@ -930,6 +946,21 @@ _ENGINE_HINTS = [
 ]
 
 
+def _walk(root):
+    """os.walk seguindo pastas symlink, sem loop infinito em ciclos."""
+    seen = set()
+    for dirpath, dirnames, filenames in os.walk(root, followlinks=True):
+        try:
+            real = os.path.realpath(dirpath)
+        except OSError:
+            real = dirpath
+        if real in seen:
+            dirnames[:] = []
+            continue
+        seen.add(real)
+        yield dirpath, dirnames, filenames
+
+
 def analyze_game(source):
     """Analisa uma pasta, um .zip ou um .html e devolve um GameInfo."""
     source = Path(source).expanduser()
@@ -976,6 +1007,8 @@ def analyze_game(source):
                 pkg = json.loads(cand.read_text(encoding="utf-8", errors="replace"))
             except (ValueError, OSError):
                 pkg = {}
+            if not isinstance(pkg, dict):
+                pkg = {}
             break
     if pkg.get("main") or pkg.get("window"):
         info.nwjs = True
@@ -983,9 +1016,9 @@ def analyze_game(source):
 
     title = parser.title.strip()
     if not title and isinstance(pkg.get("window"), dict):
-        title = pkg["window"].get("title", "")
+        title = str(pkg["window"].get("title") or "")
     if not title:
-        title = pkg.get("name") or (source.stem if source.is_file() else source.name)
+        title = str(pkg.get("name") or "") or (source.stem if source.is_file() else source.name)
     info.title = safe_title(title)
 
     if parser.canvas:
@@ -994,7 +1027,7 @@ def analyze_game(source):
             try:
                 value = int(float(parser.canvas.get(attr) or 0))
                 if value > 0:
-                    setattr(info, field_name, value)
+                    setattr(info, field_name, min(value, 3840))
             except ValueError:
                 pass
     if isinstance(pkg.get("window"), dict):
@@ -1008,41 +1041,57 @@ def analyze_game(source):
 
     # scripts, na ordem do index.html
     inline_n = 0
+    single_dropped = False
     for kind, value in parser.scripts:
         if kind == "module":
             info.warnings.append(tr("module_warn"))
             continue
         if kind == "inline":
-            name = f"__html2r36s_inline_{inline_n}.js"
-            inline_n += 1
+            while True:
+                name = f"__html2r36s_inline_{inline_n}.js"
+                inline_n += 1
+                if not (root / game_dir / name).exists() and name not in info.inline_scripts:
+                    break
             info.inline_scripts[name] = value
             info.scripts.append(name)
             continue
-        src = value.split("?")[0].split("#")[0]
-        if src.startswith(("http://", "https://", "//")):
+        src = urllib.parse.unquote(value.split("?")[0].split("#")[0])
+        if src.startswith(("http://", "https://", "//", "data:")):
             info.warnings.append(tr("external_script", src=src))
             continue
-        rel = os.path.normpath(os.path.join(game_dir, src)).replace(os.sep, "/")
-        # caminho relativo ao game_dir, como o quixjs espera
+        # caminho absoluto do HTML vira relativo à raiz do jogo; qualquer
+        # caminho que escape da raiz é ignorado (não entra no port)
+        src = src.replace("\\", "/")
+        base = "" if src.startswith("/") else game_dir
+        rel = os.path.normpath(os.path.join(base, src.lstrip("/"))).replace(os.sep, "/")
+        if rel.startswith("../") or rel == ".." or os.path.isabs(rel):
+            info.warnings.append(tr("script_missing", src=src))
+            continue
         rel_from_game = os.path.relpath(rel, game_dir or ".").replace(os.sep, "/")
         if not (root / rel).is_file():
             info.warnings.append(tr("script_missing", src=src))
             continue
+        if info.single_file:
+            single_dropped = True
+            continue  # modo arquivo único: só o .html é copiado
         info.scripts.append(rel_from_game)
 
     if not info.scripts:
         info.warnings.append(tr("no_scripts"))
-    if info.single_file and any(not s.startswith("__html2r36s_inline_")
-                                for s in info.scripts):
+    if info.single_file and single_dropped:
         info.warnings.append(tr("single_external_warn"))
 
     # fontes @font-face
     css_texts = [(css, index_path.parent) for css in parser.inline_css]
     for href in parser.stylesheets:
-        href = href.split("?")[0]
-        if href.startswith(("http://", "https://", "//")):
+        href = urllib.parse.unquote(href.split("?")[0].split("#")[0])
+        if href.startswith(("http://", "https://", "//", "data:")):
             continue
-        css_path = index_path.parent / href
+        href_clean = href.replace("\\", "/")
+        css_base = root if href_clean.startswith("/") else index_path.parent
+        css_path = (css_base / href_clean.lstrip("/")).resolve()
+        if not css_path.is_relative_to(root.resolve()):
+            continue
         if css_path.is_file():
             css_texts.append((css_path.read_text(encoding="utf-8", errors="replace"),
                               css_path.parent))
@@ -1073,7 +1122,7 @@ def analyze_game(source):
     gamepad_hint = False
     if info.single_file:
         info.notes.append(tr("single_note"))
-    for dirpath, dirnames, filenames in os.walk(root):
+    for dirpath, dirnames, filenames in _walk(root):
         dirnames[:] = [d for d in dirnames if d not in ("__MACOSX", ".git")]
         for name in filenames:
             if info.single_file and Path(dirpath, name) != index_path:
@@ -1185,18 +1234,38 @@ _CONTROLS_JS_BODY = r"""
   var state = {};   @STATE@
 
   function send(type, k) {
-    var ev;
+    // quixjs does not bubble events: deliver a fresh event to every
+    // place games listen (canvas, body, document, window).
+    var targets = [], seen = [];
     try {
-      ev = new KeyboardEvent(type, {
-        key: k.key, code: k.code, keyCode: k.keyCode, which: k.keyCode,
-        bubbles: true, cancelable: true
-      });
-    } catch (e) {
-      ev = document.createEvent("Event");
-      ev.initEvent(type, true, true);
-      ev.key = k.key; ev.code = k.code; ev.keyCode = k.keyCode; ev.which = k.keyCode;
+      var c = document.querySelectorAll && document.querySelectorAll("canvas");
+      if (c && c.length) targets.push(c[0]);
+    } catch (e) {}
+    try { if (document.body) targets.push(document.body); } catch (e) {}
+    targets.push(document);
+    try { targets.push(window); } catch (e) {}
+    for (var i = 0; i < targets.length; i++) {
+      var t = targets[i];
+      if (!t || !t.dispatchEvent || seen.indexOf(t) >= 0) continue;
+      seen.push(t);
+      try {
+        var ev;
+        try {
+          ev = new KeyboardEvent(type, {
+            key: k.key, code: k.code, keyCode: k.keyCode, which: k.keyCode,
+            bubbles: true, cancelable: true
+          });
+        } catch (e2) {
+          ev = document.createEvent("Event");
+          ev.initEvent(type, true, true);
+        }
+        try {
+          ev.key = k.key; ev.code = k.code;
+          ev.keyCode = k.keyCode; ev.which = k.keyCode;
+        } catch (e3) {}
+        t.dispatchEvent(ev);
+      } catch (e4) { /* one bad target must not stop the others */ }
     }
-    document.dispatchEvent(ev);
   }
 
   function setKey(k, down) {
@@ -1207,6 +1276,7 @@ _CONTROLS_JS_BODY = r"""
   }
 
   function poll() {
+   try {
     var pads = (navigator.getGamepads && navigator.getGamepads()) || [];
     var pad = null;
     for (var i = 0; i < pads.length; i++) {
@@ -1225,6 +1295,7 @@ _CONTROLS_JS_BODY = r"""
       if (!dpad(12)) setKey(AXIS_KEYS.up, ay < -DEADZONE);
       if (!dpad(13)) setKey(AXIS_KEYS.down, ay > DEADZONE);
     }
+   } catch (e) { /* never let one bad frame kill the shim */ }
     requestAnimationFrame(poll);
   }
   requestAnimationFrame(poll);
@@ -1718,7 +1789,7 @@ _MOUSE_JS_BODY = r"""
   function poll(now) {
     try {
       now = (typeof now === "number" && now) ? now : Date.now();
-      var dt = lastTime ? Math.min(0.05, (now - lastTime) / 1000) : 0.016;
+      var dt = lastTime ? Math.max(0, Math.min(0.05, (now - lastTime) / 1000)) : 0.016;
       lastTime = now;
       var pads = (navigator.getGamepads && navigator.getGamepads()) || [];
       var pad = null;
@@ -1816,7 +1887,9 @@ def _runtime_from_tarball(tar_path, dest):
             if len(parts) < 2:
                 continue
             rel = Path(*parts[1:])  # tira a pasta quixjs-VERSION-linux-aarch64/
-            target = dest / rel
+            target = (dest / rel).resolve()
+            if not target.is_relative_to(dest.resolve()):
+                continue  # tar slip
             if member.isdir():
                 target.mkdir(parents=True, exist_ok=True)
             elif member.isfile():
@@ -1894,10 +1967,16 @@ class ConvertOptions:
     cover_image: str = ""
 
 
+def _sh_escape(text):
+    """Escapa para dentro de aspas duplas no shell (sem executar $()/crase)."""
+    return re.sub(r'([\\"$`])', r"\\\1", str(text))
+
+
 def _launcher_script(title, portname, index_rel):
     # Mesmo esqueleto dos ports quixjs oficiais do PortMaster.
     launcher_comment = tr("launcher_comment", title=title)
-    launcher_running = tr("launcher_running", title=title)
+    launcher_running = tr("launcher_running", title=_sh_escape(title))
+    index_rel = _sh_escape(index_rel)
     launcher_missing = tr("launcher_missing", portname=portname)
     launcher_gptokeyb = tr("launcher_gptokeyb")
     return f"""#!/bin/bash
@@ -2112,9 +2191,9 @@ def _gameinfo_xml(title, portname, opts, cover_name):
   <game>
     <path>./{xml_escape(title)}.sh</path>
     <name>{xml_escape(title)}</name>
-    <desc>{xml_escape(opts.description or tr('desc_default', title=title))}</desc>
-    <developer>{xml_escape(opts.developer or tr('unknown_dev'))}</developer>
-    <publisher>{xml_escape(opts.developer or tr('unknown_dev'))}</publisher>
+    <desc>{xml_escape(xml_safe(opts.description or tr('desc_default', title=title)))}</desc>
+    <developer>{xml_escape(xml_safe(opts.developer or tr('unknown_dev')))}</developer>
+    <publisher>{xml_escape(xml_safe(opts.developer or tr('unknown_dev')))}</publisher>
     <genre>{xml_escape(genre)}</genre>
     <image>./{portname}/{cover_name}</image>
     <thumbnail>./{portname}/screenshot.png</thumbnail>
@@ -2141,13 +2220,27 @@ def convert(info, opts, out_zip, log=lambda msg: None):
     """Gera o zip do port. Devolve o caminho do zip."""
     title = safe_title(opts.title or info.title)
     portname = slugify(opts.portname or title)
-    if not opts.width:
-        opts.width = info.width
-    if not opts.height:
-        opts.height = info.height
+    try:
+        opts.width = int(opts.width)
+    except (TypeError, ValueError):
+        opts.width = 0
+    try:
+        opts.height = int(opts.height)
+    except (TypeError, ValueError):
+        opts.height = 0
+    if not 16 <= opts.width <= 3840:
+        opts.width = min(max(info.width, 16), 3840)
+    if not 16 <= opts.height <= 2160:
+        opts.height = min(max(info.height, 16), 2160)
     opts.fps = 30 if opts.fps not in (30, 60) else opts.fps
     if opts.genre not in GENRES:
         opts.genre = "other"
+    if opts.controls not in ("auto", "launcher", "gamepad"):
+        opts.controls = "auto"
+    if opts.scaling not in ("sharp", "smooth", "pixel_perfect"):
+        opts.scaling = "sharp"
+    opts.description = xml_safe(opts.description)
+    opts.developer = xml_safe(opts.developer)
     out_zip = Path(out_zip).expanduser()
     if out_zip.suffix.lower() != ".zip":
         out_zip = out_zip.with_suffix(".zip")
@@ -2166,9 +2259,9 @@ def convert(info, opts, out_zip, log=lambda msg: None):
         gamedata.mkdir(parents=True)
 
         # arquivos do jogo (sem lixo de sistema/VCS)
-        skip_dirs = {"__MACOSX", ".git", "node_modules"}
+        skip_dirs = {"__MACOSX", ".git"}
         copied = 0
-        for dirpath, dirnames, filenames in os.walk(info.root):
+        for dirpath, dirnames, filenames in _walk(info.root):
             dirnames[:] = [d for d in dirnames if d not in skip_dirs]
             rel_dir = Path(dirpath).relative_to(info.root)
             for name in filenames:
@@ -2177,6 +2270,11 @@ def convert(info, opts, out_zip, log=lambda msg: None):
                 src = Path(dirpath) / name
                 if info.single_file and src != info.root / info.index_rel:
                     continue
+                try:
+                    if src.resolve() == out_zip.resolve():
+                        continue  # saída dentro da pasta do jogo
+                except OSError:
+                    pass
                 dest = gamedata / rel_dir / name
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(src, dest)
@@ -2222,12 +2320,27 @@ def convert(info, opts, out_zip, log=lambda msg: None):
         # capa / screenshot
         cover_name = "cover.png"
         cover_src = Path(opts.cover_image).expanduser() if opts.cover_image else None
-        if cover_src and cover_src.is_file() and \
-                cover_src.suffix.lower() in (".png", ".jpg", ".jpeg"):
-            cover_name = "cover" + cover_src.suffix.lower().replace(".jpeg", ".jpg")
+        cover_kind = None
+        if cover_src and cover_src.is_file():
+            try:
+                head = cover_src.read_bytes()[:8]
+            except OSError:
+                head = b""
+            if head.startswith(b"\x89PNG\r\n\x1a\n"):
+                cover_kind = "png"
+            elif head.startswith(b"\xff\xd8\xff"):
+                cover_kind = "jpg"
+        if cover_kind:
+            cover_name = "cover." + cover_kind
             shutil.copy2(cover_src, port_dir / cover_name)
-            shutil.copy2(cover_src, port_dir / "screenshot.png")
+            if cover_kind == "png":
+                shutil.copy2(cover_src, port_dir / "screenshot.png")
+            else:
+                # screenshot.png precisa ser PNG de verdade
+                write_png_placeholder(port_dir / "screenshot.png", title)
         else:
+            if opts.cover_image:
+                log(tr("cover_invalid"))
             write_png_placeholder(port_dir / "screenshot.png", title)
             shutil.copy2(port_dir / "screenshot.png", port_dir / cover_name)
 
@@ -2255,11 +2368,13 @@ def convert(info, opts, out_zip, log=lambda msg: None):
                 if path.is_dir():
                     continue
                 arc = path.relative_to(stage).as_posix()
-                zi = zipfile.ZipInfo(arc)
+                zi = zipfile.ZipInfo.from_file(path, arc)
                 zi.compress_type = zipfile.ZIP_DEFLATED
                 mode = 0o755 if os.access(path, os.X_OK) else 0o644
                 zi.external_attr = mode << 16
-                z.writestr(zi, path.read_bytes())
+                with open(path, "rb") as fh:
+                    with z.open(zi, "w", force_zip64=True) as dest:
+                        shutil.copyfileobj(fh, dest, 1024 * 256)
 
     log(tr("done", path=out_zip, size=human_size(out_zip.stat().st_size)))
     log(tr("install_hint"))
@@ -2287,7 +2402,7 @@ def describe(info):
 # Linha de comando
 # ---------------------------------------------------------------------------
 
-def run_cli(argv):
+def run_cli(argv, allow_gui=True):
     parser = argparse.ArgumentParser(prog="html2r36s",
                                      description=tr("cli_desc"))
     parser.add_argument("entrada", nargs="?", metavar="INPUT",
@@ -2323,6 +2438,8 @@ def run_cli(argv):
     set_lang(args.lang)
 
     if not args.entrada:
+        if not allow_gui:
+            parser.error("INPUT is required")
         return run_gui()
 
     info = analyze_game(args.entrada)
@@ -2360,7 +2477,7 @@ def run_gui():
 
     import threading
 
-    state = {"info": None, "busy": False}
+    state = {"info": None, "busy": False, "source": None}
 
     app = Gtk.Application(application_id="br.html2r36s.HTML2R36S")
 
@@ -2574,6 +2691,7 @@ def run_gui():
         # --- análise ---
         def apply_info(info):
             state["info"] = info
+            state["source"] = str(info.source)
             title_entry.set_text(info.title)
             portname_entry.set_text(info.portname)
             width_spin.set_value(info.width)
@@ -2698,8 +2816,9 @@ def run_gui():
             if state["busy"]:
                 return
             info = state["info"]
-            if info is None:
-                path = source_entry.get_text().strip()
+            path = source_entry.get_text().strip()
+            if info is None or (path and path != state["source"]):
+                # caminho editado depois da análise: reanalisa antes
                 if path:
                     analyze(path)
                     log(tr("analyzing_log"))
@@ -2778,7 +2897,7 @@ def main():
             set_lang(arg.split("=", 1)[1])
     try:
         return run_cli(argv)
-    except (FileNotFoundError, ValueError) as exc:
+    except (FileNotFoundError, ValueError, OSError) as exc:
         print(tr("error_prefix", message=exc), file=sys.stderr)
         return 1
 

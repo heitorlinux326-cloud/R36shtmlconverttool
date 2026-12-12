@@ -26,6 +26,10 @@ import shutil as _shutil
 
 
 def _copy2_manual(src, dst, *, follow_symlinks=True):
+    if os.path.isdir(dst):
+        dst = os.path.join(dst, os.path.basename(src))
+    if os.path.abspath(src) == os.path.abspath(dst):
+        raise _shutil.SameFileError(src, dst)
     with open(src, "rb") as fsrc, open(dst, "wb") as fdst:
         _shutil.copyfileobj(fsrc, fdst, 1024 * 1024)
     try:
@@ -49,6 +53,10 @@ def _copytree_manual(src, dst, symlinks=False, ignore=None,
 
 
 def _copyfile_manual(src, dst, *, follow_symlinks=True):
+    if os.path.isdir(dst):
+        dst = os.path.join(dst, os.path.basename(src))
+    if os.path.abspath(src) == os.path.abspath(dst):
+        raise _shutil.SameFileError(src, dst)
     with open(src, "rb") as fsrc, open(dst, "wb") as fdst:
         _shutil.copyfileobj(fsrc, fdst, 1024 * 1024)
     return dst
@@ -72,6 +80,10 @@ def attach_console():
         if kernel32.AttachConsole(-1) or kernel32.AllocConsole():
             sys.stdout = open("CONOUT$", "w", encoding="utf-8", errors="replace")
             sys.stderr = open("CONOUT$", "w", encoding="utf-8", errors="replace")
+            try:
+                sys.stdin = open("CONIN$", "r", encoding="utf-8", errors="replace")
+            except Exception:
+                pass
     except Exception:
         pass
 
@@ -80,7 +92,7 @@ def run_tk_gui():
     import tkinter as tk
     from tkinter import filedialog, messagebox, ttk
 
-    state = {"info": None, "busy": False}
+    state = {"info": None, "busy": False, "source": None, "fields": {}}
     root = tk.Tk()
     root.minsize(720, 640)
 
@@ -119,6 +131,23 @@ def run_tk_gui():
         lang_combo.pack(side="left", padx=(6, 0))
 
         def on_language(_event=None):
+            # preserva os campos ao reconstruir a janela no outro idioma
+            try:
+                state["fields"] = {
+                    "source": source_var.get(), "title": title_var.get(),
+                    "portname": portname_var.get(), "width": width_var.get(),
+                    "height": height_var.get(), "desc": desc_var.get(),
+                    "dev": dev_var.get(), "cover": cover_var.get(),
+                    "out": out_var.get(), "fps": fps_var.get(),
+                    "controls": controls_labels.index(controls_var.get()),
+                    "scaling": scaling_labels.index(scaling_var.get()),
+                    "genre": core.GENRES[genre_labels.index(genre_var.get())]
+                    if genre_var.get() in genre_labels else "other",
+                    "runtime": runtime_var.get(), "shrink": shrink_var.get(),
+                    "mouse": mouse_var.get(),
+                }
+            except Exception:
+                state["fields"] = {}
             core.set_lang("pt" if lang_var.get() == "Português" else "en")
             build()
         lang_combo.bind("<<ComboboxSelected>>", on_language)
@@ -282,23 +311,30 @@ def run_tk_gui():
                 info = core.analyze_game(path)
             except Exception as exc:
                 state["info"] = None
+                state["source"] = None
                 log(tr("error_prefix", message=exc))
                 messagebox.showerror(core.APP_NAME, str(exc))
                 return
             state["info"] = info
+            state["source"] = str(info.source)
             title_var.set(info.title)
             portname_var.set(core.slugify(info.title))
             width_var.set(str(info.width))
             height_var.set(str(info.height))
-            if not out_var.get():
-                out_var.set(str(Path.home() /
-                                f"{core.slugify(info.title)}.zip"))
+            # campos do jogo anterior não vazam para o novo
+            desc_var.set("")
+            dev_var.set("")
+            cover_var.set("")
+            out_var.set(str(Path.home() /
+                            f"{core.slugify(info.title)}.zip"))
             log(core.describe(info))
 
         def do_convert():
             if state["busy"]:
                 return
-            if state["info"] is None:
+            if state["info"] is None or (
+                    source_var.get().strip()
+                    and source_var.get().strip() != state["source"]):
                 if source_var.get().strip():
                     analyze(source_var.get().strip())
                 if state["info"] is None:
@@ -314,11 +350,12 @@ def run_tk_gui():
                 controls_labels.index(controls_var.get())]
             scaling = ("sharp", "smooth", "pixel_perfect")[
                 scaling_labels.index(scaling_var.get())]
-            try:
-                width = int(width_var.get() or 0)
-                height = int(height_var.get() or 0)
-            except ValueError:
-                width = height = 0
+            def _dim(var):
+                try:
+                    return int(var.get() or 0)
+                except ValueError:
+                    return 0
+            width, height = _dim(width_var), _dim(height_var)
             opts = core.ConvertOptions(
                 title=title_var.get().strip(),
                 portname=portname_var.get().strip(),
@@ -335,10 +372,10 @@ def run_tk_gui():
 
             def worker():
                 try:
-                    core.convert(info, opts, out, log=log)
+                    result = core.convert(info, opts, out, log=log)
                     log(tr("install_instructions_log"))
                     root.after(0, lambda: messagebox.showinfo(
-                        core.APP_NAME, tr("port_created", path=out)))
+                        core.APP_NAME, tr("port_created", path=result)))
                 except Exception as exc:
                     log(tr("error_prefix", message=exc))
                     root.after(0, lambda: messagebox.showerror(
@@ -350,6 +387,27 @@ def run_tk_gui():
 
             threading.Thread(target=worker, daemon=True).start()
 
+        saved = state.get("fields") or {}
+        if saved:
+            source_var.set(saved.get("source", ""))
+            title_var.set(saved.get("title", ""))
+            portname_var.set(saved.get("portname", ""))
+            width_var.set(saved.get("width", "640"))
+            height_var.set(saved.get("height", "480"))
+            desc_var.set(saved.get("desc", ""))
+            dev_var.set(saved.get("dev", ""))
+            cover_var.set(saved.get("cover", ""))
+            out_var.set(saved.get("out", ""))
+            fps_var.set(saved.get("fps", "60"))
+            controls_var.set(controls_labels[saved.get("controls", 0)])
+            scaling_var.set(scaling_labels[saved.get("scaling", 0)])
+            genre_var.set(core.GENRE_LABELS[core.LANG].get(
+                saved.get("genre", "other"), genre_labels[-1]))
+            runtime_var.set(saved.get("runtime", True))
+            shrink_var.set(saved.get("shrink", True))
+            mouse_var.set(saved.get("mouse", False))
+            on_controls()
+            state["fields"] = {}
         convert_btn.configure(command=do_convert)
         source_var.trace_add(
             "write", lambda *_: None)  # análise ao escolher pelos botões
@@ -361,35 +419,43 @@ def run_tk_gui():
 
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
-    # --lang antes de tudo (inglês é o padrão)
-    rest = []
-    i = 0
+    # --lang antes de tudo (inglês é o padrão); GUI só sem args ou só --lang
+    rest, i, lang_only = [], 0, True
     while i < len(argv):
-        if argv[i] == "--lang" and i + 1 < len(argv):
+        if argv[i] == "--lang" and i + 1 < len(argv) and argv[i + 1] in ("en", "pt"):
             core.set_lang(argv[i + 1])
             rest += argv[i:i + 2]
             i += 2
-        elif argv[i].startswith("--lang="):
-            core.set_lang(argv[i].split("=", 1)[1])
+        elif argv[i].startswith("--lang=") and argv[i][7:] in ("en", "pt"):
+            core.set_lang(argv[i][7:])
             rest.append(argv[i])
             i += 1
         else:
+            lang_only = False
             rest.append(argv[i])
             i += 1
-    cli_args = [a for a in rest if not a.startswith("--lang")]
-    if not cli_args:
+    if lang_only:
         return run_tk_gui()
     attach_console()
-    try:
-        return core.run_cli(rest)
-    except SystemExit as exc:  # --help/--version do argparse
-        if sys.platform == "win32":
-            # console recém-aberto fecharia na hora: espera Enter
+
+    def wait_enter():
+        # só espera em console interativo (script/CI não pode travar)
+        if sys.platform == "win32" and sys.stdin is not None \
+                and getattr(sys.stdin, "isatty", lambda: False)():
             try:
                 input("\nPress Enter to close…")
-            except EOFError:
+            except Exception:
                 pass
+
+    try:
+        return core.run_cli(rest, allow_gui=False)
+    except SystemExit as exc:  # --help/--version do argparse
+        wait_enter()
         return int(exc.code or 0)
+    except (FileNotFoundError, ValueError, OSError) as exc:
+        print(tr("error_prefix", message=exc), file=sys.stderr)
+        wait_enter()
+        return 1
 
 
 if __name__ == "__main__":

@@ -21,8 +21,8 @@ Download the AppImage from the
 then:
 
 ```bash
-chmod +x HTML2R36S-1.2.1-x86_64.AppImage
-./HTML2R36S-1.2.1-x86_64.AppImage
+chmod +x HTML2R36S-1.2.2-x86_64.AppImage
+./HTML2R36S-1.2.2-x86_64.AppImage
 ```
 
 1. Pick the **game folder**, a **.zip** (e.g. an HTML5 export from
@@ -35,9 +35,9 @@ chmod +x HTML2R36S-1.2.1-x86_64.AppImage
 It also works from the command line:
 
 ```bash
-./HTML2R36S-1.2.1-x86_64.AppImage ~/games/my-game --fps 30 -o mygame.zip
-./HTML2R36S-1.2.1-x86_64.AppImage game.zip --analyze-only   # report only
-./HTML2R36S-1.2.1-x86_64.AppImage --help
+./HTML2R36S-1.2.2-x86_64.AppImage ~/games/my-game --fps 30 -o mygame.zip
+./HTML2R36S-1.2.2-x86_64.AppImage game.zip --analyze-only   # report only
+./HTML2R36S-1.2.2-x86_64.AppImage --help
 ```
 
 The interface is in English by default; use the language selector in
@@ -113,6 +113,13 @@ D-pad, X, Y, L1, R1, Start and Select still do). The shim lives in
 > not bubble them), touch equivalents were added, and the cursor arrow
 > is drawn onto the game canvas itself. Coordinates also match
 > engines that convert from pageX/CSS size (e.g. GDevelop).
+>
+> 1.2.2 is a bug-fix release from a full audit: keyboard events now
+> reach canvas/body/document/window like mouse events do, shell
+> injection via game title is escaped, zip-slip in the mobile
+> version is blocked, corrupt zips/package.json no longer crash,
+> invalid resolutions and fake cover images are rejected, and many
+> smaller edge cases were fixed across Linux, Windows and mobile.
 
 Runtime shortcuts: **Select+Start** quits, **Select+R2** returns to the
 port menu, **Select+R1** takes a screenshot, **Select+L1** opens the

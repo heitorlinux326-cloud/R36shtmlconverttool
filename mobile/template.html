@@ -120,7 +120,7 @@
 <script>
 "use strict";
 /* === CORE START === (pure logic, no DOM — also tested under Node) */
-const APP_VERSION = "1.2.1";
+const APP_VERSION = "1.2.2";
 const QUIXJS_VERSION = "0.7.0";
 const QUIXJS_URL = "https://github.com/lowlevel-1989/quixjs/releases/download/" +
   QUIXJS_VERSION + "/quixjs-" + QUIXJS_VERSION + "-linux-aarch64.tar.gz";
@@ -201,14 +201,16 @@ function humanSize(n) {
   }
 }
 function slugify(text, fallback) {
-  let t = (text || "").normalize("NFKD").replace(/[̀-ͯ]/g, "")
+  let t = String(text || "").normalize("NFKD").replace(/[̀-ͯ]/g, "")
     .toLowerCase().replace(/[^a-z0-9]+/g, "");
   if (!t) t = fallback || "mygame";
   return t.slice(0, 40);
 }
 function safeTitle(text, fallback) {
-  const t = (text || "").replace(/[\\/:*?"<>|]/g, "").replace(/\s+/g, " ").trim();
-  return t.slice(0, 60) || fallback || "My Game";
+  const t = String(text || "").replace(/[\\/:*?"<>|]/g, "")
+    .replace(/[\x00-\x1f\x7f]/g, " ").replace(/\s+/g, " ").trim();
+  const cut = [...t].slice(0, 60).join("").trim();
+  return /[0-9A-Za-zÀ-￿]/.test(cut) ? cut : (fallback || "My Game");
 }
 const enc = new TextEncoder(), dec = new TextDecoder("utf-8");
 const CRC_TABLE = (() => {
@@ -255,17 +257,24 @@ async function readZip(buf) {
   let off = dv.getUint32(eocd + 16, true);
   const files = new Map();
   for (let n = 0; n < count; n++) {
-    if (dv.getUint32(off, true) !== 0x02014b50) throw new Error("Corrupt zip (central directory)");
+    if (off + 46 > bytes.length || dv.getUint32(off, true) !== 0x02014b50)
+      throw new Error("Corrupt zip (central directory)");
     const method = dv.getUint16(off + 10, true);
+    const crcExpected = dv.getUint32(off + 16, true);
     const compSize = dv.getUint32(off + 20, true);
+    const rawSize = dv.getUint32(off + 24, true);
     const nameLen = dv.getUint16(off + 28, true);
     const extraLen = dv.getUint16(off + 30, true);
     const commentLen = dv.getUint16(off + 32, true);
     const localOff = dv.getUint32(off + 42, true);
-    const name = dec.decode(bytes.subarray(off + 46, off + 46 + nameLen)).replace(/\\/g, "/");
+    if (off + 46 + nameLen > bytes.length) throw new Error("Corrupt zip (central directory)");
+    const rawName = dec.decode(bytes.subarray(off + 46, off + 46 + nameLen)).replace(/\\/g, "/");
     off += 46 + nameLen + extraLen + commentLen;
-    if (name.endsWith("/")) continue;
-    if (dv.getUint32(localOff, true) !== 0x04034b50) throw new Error("Corrupt zip (local header)");
+    if (rawName.endsWith("/")) continue;          // directory entry
+    const name = normPath(rawName);   // zip slip: ../../evil vira evil
+    if (!name) continue;
+    if (localOff + 30 > bytes.length || dv.getUint32(localOff, true) !== 0x04034b50)
+      throw new Error("Corrupt zip (local header)");
     const lNameLen = dv.getUint16(localOff + 26, true);
     const lExtraLen = dv.getUint16(localOff + 28, true);
     const dataStart = localOff + 30 + lNameLen + lExtraLen;
@@ -274,6 +283,8 @@ async function readZip(buf) {
     if (method === 0) data = new Uint8Array(comp);
     else if (method === 8) data = await inflateRaw(comp);
     else throw new Error("Unsupported zip compression method " + method + " (" + name + ")");
+    if (data.length !== rawSize || crc32(data) !== crcExpected)
+      throw new Error("Corrupt zip (CRC mismatch in " + name + ")");
     files.set(name, data);
   }
   return files;
@@ -281,6 +292,8 @@ async function readZip(buf) {
 /* ---- ZIP writing (deflate when possible, store fallback; exec bits kept) ---- */
 const STORE_EXT = /\.(png|jpe?g|gif|webp|zip|gz|mp3|ogg|mp4|webm|wasm)$/i;
 async function writeZip(entries, onProgress) {
+  if (entries.length > 65535)
+    throw new Error("Too many files for a zip without zip64 (" + entries.length + ")");
   const chunks = [], central = [];
   let offset = 0;
   const now = new Date();
@@ -382,7 +395,7 @@ function runtimeEntries(tarFiles, portname) {
   for (const [path, data] of tarFiles) {
     const parts = path.split("/").filter(Boolean);
     if (parts.length < 2) continue;
-    let rel = parts.slice(1).join("/");
+    let rel = normPath(parts.slice(1).join("/"));
     if (rel === "README.txt") continue;              // desktop app does not copy it
     if (rel === "quixjs") rel = "quixjs.aarch64";
     else if (rel.startsWith("libs/")) rel = "libs.aarch64/" + rel.slice(5);
@@ -436,7 +449,7 @@ function analyzeGame(filesIn, sourceName, lang) {
     const cands = [...files.keys()].filter(p => {
       const parts = p.split("/");
       return parts[parts.length - 1].toLowerCase() === "index.html" &&
-             parts.length <= 4 &&
+             parts.length <= 7 &&
              !parts.some(x => x.startsWith(".") || x === "node_modules" || x === "__MACOSX");
     });
     const score = p => { const parts = p.split("/");
@@ -458,15 +471,20 @@ function analyzeGame(filesIn, sourceName, lang) {
   for (const cand of ["package.json", (gameDir ? gameDir + "/" : "") + "package.json"]) {
     if (files.has(cand)) {
       try { pkg = JSON.parse(dec.decode(files.get(cand))); } catch (e) { pkg = {}; }
+      if (!pkg || typeof pkg !== "object" || Array.isArray(pkg)) pkg = {};
       break;
     }
   }
   if (pkg.main || pkg.window) { info.nwjs = true; info.notes.push(S.nwjsNote); }
 
   const titleM = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-  let title = titleM ? titleM[1].trim() : "";
-  if (!title && pkg.window && pkg.window.title) title = pkg.window.title;
-  if (!title) title = pkg.name || sourceName.replace(/\.(zip|html?)$/i, "");
+  let title = titleM ? titleM[1].trim()
+    .replace(/&#x([0-9a-f]+);/gi, (m, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (m, d) => String.fromCodePoint(+d))
+    .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&") : "";
+  if (!title && pkg.window && pkg.window.title) title = String(pkg.window.title);
+  if (!title) title = String(pkg.name || "") || sourceName.replace(/\.(zip|html?)$/i, "");
   info.title = safeTitle(title, S.myGame);
 
   const canvasM = html.match(/<canvas\b([^>]*)>/i);
@@ -476,42 +494,56 @@ function analyzeGame(filesIn, sourceName, lang) {
     if (idM) info.canvasId = idM[1];
     for (const a of ["width", "height"]) {
       const m = attrs.match(new RegExp("\\b" + a + "\\s*=\\s*[\"']?(\\d+)", "i"));
-      if (m && +m[1] > 0) info[a] = +m[1];
+      if (m && +m[1] > 0) info[a] = Math.min(+m[1], 3840);
     }
   }
   if (pkg.window) for (const a of ["width", "height"])
-    if (+pkg.window[a] > 0) info[a] = +pkg.window[a];
+    if (+pkg.window[a] > 0) info[a] = Math.min(+pkg.window[a], 3840);
 
   // scripts in index.html order
   const scriptRe = /<script\b([^>]*)>([\s\S]*?)(?:<\/script\s*>|$)/gi;
-  let inlineN = 0, sm;
+  let inlineN = 0, sm, singleDropped = false;
   while ((sm = scriptRe.exec(html)) !== null) {
     const attrs = sm[1], code = (sm[2] || "").trim();
-    const srcM = attrs.match(/\bsrc\s*=\s*["']([^"']+)["']/i);
-    const typeM = attrs.match(/\btype\s*=\s*["']([^"']+)["']/i);
-    if (typeM && typeM[1].toLowerCase() === "module") {
+    const srcM = attrs.match(/\bsrc\s*=\s*(?:["']([^"']+)["']|([^\s>]+))/i);
+    const typeM = attrs.match(/\btype\s*=\s*(?:["']([^"']+)["']|([^\s>]+))/i);
+    if (typeM && (typeM[1] || typeM[2]).toLowerCase() === "module") {
       info.warnings.push(S.moduleWarn); continue;
     }
     if (!srcM) {
       if (code) {
-        const name = "__html2r36s_inline_" + (inlineN++) + ".js";
+        let name;
+        do { name = "__html2r36s_inline_" + (inlineN++) + ".js"; }
+        while (files.has((gameDir ? gameDir + "/" : "") + name) ||
+               name in info.inlineScripts);
         info.inlineScripts[name] = code;
         info.scripts.push(name);
       }
       continue;
     }
-    const src = srcM[1].split("?")[0].split("#")[0];
-    if (/^(https?:)?\/\//i.test(src)) {
+    let src = (srcM[1] || srcM[2]).split("?")[0].split("#")[0];
+    try { src = decodeURIComponent(src); } catch (e) {}
+    if (/^(https?:)?\/\//i.test(src) || /^data:/i.test(src)) {
       info.warnings.push(fmt(S.externalScript, { src })); continue;
     }
-    const rel = normPath((gameDir ? gameDir + "/" : "") + src);
-    if (!files.has(rel)) {
+    src = src.replace(/\\/g, "/");
+    const joined = src.startsWith("/") ? src.slice(1)
+      : (gameDir ? gameDir + "/" : "") + src;
+    // caminho que escapa da raiz: avisa em vez de clampar p/ arquivo errado
+    let depth = 0, escapes = false;
+    for (const part of joined.split("/")) {
+      if (part === "..") { if (--depth < 0) escapes = true; }
+      else if (part && part !== ".") depth++;
+    }
+    const rel = normPath(joined);
+    if (escapes || !files.has(rel)) {
       info.warnings.push(fmt(S.scriptMissing, { src })); continue;
     }
+    if (singleFile) { singleDropped = true; continue; }
     info.scripts.push(relFrom(gameDir, rel));
   }
   if (!info.scripts.length) info.warnings.push(S.noScripts);
-  if (singleFile && info.scripts.some(s => !s.startsWith("__html2r36s_inline_")))
+  if (singleFile && singleDropped)
     info.warnings.push(S.singleExternalWarn);
 
   // @font-face fonts (ttf/otf) from inline CSS and linked stylesheets
@@ -522,9 +554,11 @@ function analyzeGame(filesIn, sourceName, lang) {
     if (!/rel\s*=\s*["']stylesheet["']/i.test(m[0])) continue;
     const hrefM = m[0].match(/\bhref\s*=\s*["']([^"']+)["']/i);
     if (!hrefM) continue;
-    const href = hrefM[1].split("?")[0];
-    if (/^(https?:)?\/\//i.test(href)) continue;
-    const p = normPath((gameDir ? gameDir + "/" : "") + href);
+    let href = hrefM[1].split("?")[0].split("#")[0];
+    try { href = decodeURIComponent(href); } catch (e) {}
+    if (/^(https?:)?\/\//i.test(href) || /^data:/i.test(href)) continue;
+    const p = normPath((gameDir ? gameDir + "/" : "") +
+      href.replace(/\\/g, "/").replace(/^\/+/, ""));
     if (files.has(p)) cssTexts.push([dec.decode(files.get(p)),
       p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : ""]);
   }
@@ -660,18 +694,38 @@ function controlsJs(lang, mouse) {
   var state = {};   ${pt ? "// code -> true enquanto pressionado" : "// code -> true while pressed"}
 
   function send(type, k) {
-    var ev;
+    // quixjs does not bubble events: deliver a fresh event to every
+    // place games listen (canvas, body, document, window).
+    var targets = [], seen = [];
     try {
-      ev = new KeyboardEvent(type, {
-        key: k.key, code: k.code, keyCode: k.keyCode, which: k.keyCode,
-        bubbles: true, cancelable: true
-      });
-    } catch (e) {
-      ev = document.createEvent("Event");
-      ev.initEvent(type, true, true);
-      ev.key = k.key; ev.code = k.code; ev.keyCode = k.keyCode; ev.which = k.keyCode;
+      var c = document.querySelectorAll && document.querySelectorAll("canvas");
+      if (c && c.length) targets.push(c[0]);
+    } catch (e) {}
+    try { if (document.body) targets.push(document.body); } catch (e) {}
+    targets.push(document);
+    try { targets.push(window); } catch (e) {}
+    for (var i = 0; i < targets.length; i++) {
+      var t = targets[i];
+      if (!t || !t.dispatchEvent || seen.indexOf(t) >= 0) continue;
+      seen.push(t);
+      try {
+        var ev;
+        try {
+          ev = new KeyboardEvent(type, {
+            key: k.key, code: k.code, keyCode: k.keyCode, which: k.keyCode,
+            bubbles: true, cancelable: true
+          });
+        } catch (e2) {
+          ev = document.createEvent("Event");
+          ev.initEvent(type, true, true);
+        }
+        try {
+          ev.key = k.key; ev.code = k.code;
+          ev.keyCode = k.keyCode; ev.which = k.keyCode;
+        } catch (e3) {}
+        t.dispatchEvent(ev);
+      } catch (e4) { /* one bad target must not stop the others */ }
     }
-    document.dispatchEvent(ev);
   }
 
   function setKey(k, down) {
@@ -682,6 +736,7 @@ function controlsJs(lang, mouse) {
   }
 
   function poll() {
+   try {
     var pads = (navigator.getGamepads && navigator.getGamepads()) || [];
     var pad = null;
     for (var i = 0; i < pads.length; i++) {
@@ -701,6 +756,7 @@ function controlsJs(lang, mouse) {
       if (!dpad(12)) setKey(AXIS_KEYS.up, ay < -DEADZONE);
       if (!dpad(13)) setKey(AXIS_KEYS.down, ay > DEADZONE);
     }
+   } catch (e) { /* never let one bad frame kill the shim */ }
     requestAnimationFrame(poll);
   }
   requestAnimationFrame(poll);
@@ -793,7 +849,7 @@ function mouseJs(lang, width, height) {
     try {
       var raw = canvas && canvas.style ? canvas.style[key] : null;
       if (typeof raw === "number" && raw > 0) return raw;
-      if (typeof raw === "string" && /px\s*$/.test(raw)) {
+      if (typeof raw === "string" && /px\\s*$/.test(raw)) {
         var n = parseFloat(raw);
         if (n > 0) return n;
       }
@@ -1206,7 +1262,7 @@ function mouseJs(lang, width, height) {
   function poll(now) {
     try {
       now = (typeof now === "number" && now) ? now : Date.now();
-      var dt = lastTime ? Math.min(0.05, (now - lastTime) / 1000) : 0.016;
+      var dt = lastTime ? Math.max(0, Math.min(0.05, (now - lastTime) / 1000)) : 0.016;
       lastTime = now;
       var pads = (navigator.getGamepads && navigator.getGamepads()) || [];
       var pad = null;
@@ -1270,6 +1326,7 @@ function mouseJs(lang, width, height) {
 `;
 }
 /* ---- Port file templates (same as the desktop app) ---- */
+const shEsc = t => String(t).replace(/([\\"$`])/g, "\\$1");
 function launcherScript(title, portname, indexRel, lang) {
   const pt = lang === "pt";
   const comment = pt ? `${title} — jogo HTML convertido pelo HTML2R36S (runtime quixjs)`
@@ -1304,14 +1361,14 @@ cd $GAMEDIR
 
 > "$GAMEDIR/log.txt" && exec > >(tee "$GAMEDIR/log.txt") 2>&1
 
-echo "${title}: quixjs $(cat VERSION 2>/dev/null) on quixjs.\${DEVICE_ARCH} ($CFW_NAME)"
+echo "${shEsc(title)}: quixjs $(cat VERSION 2>/dev/null) on quixjs.\${DEVICE_ARCH} ($CFW_NAME)"
 $controlfolder/device_info.txt 2> /dev/null
 $ESUDO chmod +x "$GAMEDIR/quixjs.\${DEVICE_ARCH}"
 
 export QUIXJS_FONT="$GAMEDIR/fonts/DejaVuSans-Bold.ttf"
 export LD_LIBRARY_PATH="$GAMEDIR/libs.\${DEVICE_ARCH}:$LD_LIBRARY_PATH"
 
-if [ ! -f "$GAMEDIR/gamedata/${indexRel}" ]; then
+if [ ! -f "$GAMEDIR/gamedata/${shEsc(indexRel)}" ]; then
   pm_message "${missing}"
   sleep 8
   pm_finish
@@ -1333,7 +1390,9 @@ pm_platform_helper "$GAMEDIR/quixjs.\${DEVICE_ARCH}"
 pm_finish
 `;
 }
-const tomlStr = v => JSON.stringify(String(v));
+const tomlStr = v => JSON.stringify(String(v)
+  .replace(/[\ud800-\udbff](?![\udc00-\udfff])/g, "")
+  .replace(/(?<![\ud800-\udbff])[\udc00-\udfff]/g, ""));
 const tomlList = vs => "[" + vs.map(tomlStr).join(", ") + "]";
 function portToml(info, opts, title, portname, lang) {
   const pt = lang === "pt";
@@ -1444,7 +1503,8 @@ function portJson(title, portname, opts, coverName, lang) {
     }
   }, null, 2) + "\n";
 }
-const xmlEsc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+const xmlEsc = s => String(s).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "")
+  .replace(/&/g, "&amp;").replace(/</g, "&lt;")
   .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 function gameinfoXml(title, portname, opts, coverName, lang) {
   const S = STR[lang];
@@ -1691,19 +1751,27 @@ function buildPortEntries(info, opts, runtimeTarFiles, screenshot, cover) {
   const S = STR[lang];
   const title = safeTitle(opts.title || info.title, S.myGame);
   const portname = slugify(opts.portname || title, S.mygameSlug);
+  const dim = (v, fallback, max) => {
+    v = parseInt(v, 10);
+    return (v >= 16 && v <= max) ? v : Math.min(Math.max(fallback, 16), max);
+  };
   const o = { ...opts, title, portname,
-    width: opts.width || info.width, height: opts.height || info.height,
+    width: dim(opts.width, info.width, 3840),
+    height: dim(opts.height, info.height, 2160),
     fps: [30, 60].includes(opts.fps) ? opts.fps : 60,
     genre: GENRES.includes(opts.genre) ? opts.genre : "other",
     controls: ["auto", "launcher", "gamepad"].includes(opts.controls)
       ? opts.controls : "auto",
     mouse: !!opts.mouse };
   const entries = [];
-  const add = (name, data, mode) =>
-    entries.push({ name, data: typeof data === "string" ? enc.encode(data) : data,
-                   mode: mode || 0o644 });
+  const add = (name, data, mode) => {
+    const entry = { name, data: typeof data === "string" ? enc.encode(data) : data,
+                    mode: mode || 0o644 };
+    const at = entries.findIndex(e => e.name === name);
+    if (at >= 0) entries[at] = entry; else entries.push(entry);
+  };
   add(title + ".sh", launcherScript(title, portname, info.indexRel, lang), 0o755);
-  const skip = new Set(["__MACOSX", ".git", "node_modules"]);
+  const skip = new Set(["__MACOSX", ".git"]);
   for (const [path, data] of [...info.files].sort((a, b) => a[0] < b[0] ? -1 : 1)) {
     const parts = path.split("/");
     if (parts.some(x => skip.has(x))) continue;
@@ -1723,10 +1791,22 @@ function buildPortEntries(info, opts, runtimeTarFiles, screenshot, cover) {
   if (runtimeTarFiles) entries.push(...runtimeEntries(runtimeTarFiles, portname));
   else add(portname + "/VERSION", QUIXJS_VERSION + "\n");
   let coverName = "cover.png";
-  if (cover && cover.data) {
-    coverName = "cover." + (cover.ext === "jpg" ? "jpg" : "png");
+  const coverKind = cover && cover.data && cover.data.length > 8
+    ? (cover.data[0] === 0x89 && cover.data[1] === 0x50 &&
+       cover.data[2] === 0x4E && cover.data[3] === 0x47 ? "png"
+       : cover.data[0] === 0xFF && cover.data[1] === 0xD8 &&
+         cover.data[2] === 0xFF ? "jpg" : null)
+    : null;
+  const shotOk = screenshot && screenshot.length >= 8 &&
+    screenshot[0] === 0x89 && screenshot[1] === 0x50;
+  if (runtimeTarFiles && ![...runtimeTarFiles.keys()]
+        .some(p => p.endsWith("/quixjs") || p.endsWith("/quixjs.aarch64")))
+    throw new Error("Runtime package has no quixjs binary");
+  if (coverKind) {
+    coverName = "cover." + coverKind;
     add(portname + "/" + coverName, cover.data);
-    add(portname + "/screenshot.png", cover.data);
+    add(portname + "/screenshot.png",
+        coverKind === "png" ? cover.data : (shotOk ? screenshot : cover.data));
   } else {
     const shot = screenshot;   // caller passes canvas/pngPlaceholder bytes
     add(portname + "/screenshot.png", shot);
@@ -1862,6 +1942,7 @@ $("gamefile").addEventListener("change", async e => {
     else files = await HTML2R36S.readZip(buf);
     lastFiles = files;
     info = HTML2R36S.analyzeGame(files, file.name, lang);
+    portnameManual = false;
     $("title").value = info.title;
     $("portname").value = HTML2R36S.slugify(info.title, HTML2R36S.STR[lang].mygameSlug);
     $("width").value = info.width;
@@ -1870,18 +1951,23 @@ $("gamefile").addEventListener("change", async e => {
     setStatus("");
     $("convert").disabled = false;
   } catch (err) {
-    info = null;
+    info = null; lastFiles = null;
     $("report").style.display = "none";
     setStatus(t("error", { message: err.message }), true);
   }
 });
+let portnameManual = false;
+$("portname").addEventListener("input", () => { portnameManual = true; });
 $("title").addEventListener("input", e => {
-  $("portname").value = HTML2R36S.slugify(e.target.value, HTML2R36S.STR[lang].mygameSlug);
+  if (!portnameManual)
+    $("portname").value = HTML2R36S.slugify(e.target.value, HTML2R36S.STR[lang].mygameSlug);
 });
 $("cover").addEventListener("change", async e => {
   const file = e.target.files[0];
-  coverData = file ? { data: new Uint8Array(await file.arrayBuffer()),
-    ext: /\.jpe?g$/i.test(file.name) ? "jpg" : "png" } : null;
+  try {
+    coverData = file ? { data: new Uint8Array(await file.arrayBuffer()),
+      ext: /\.jpe?g$/i.test(file.name) ? "jpg" : "png" } : null;
+  } catch (err) { coverData = null; setStatus(t("error", { message: err.message }), true); }
 });
 function canvasScreenshot(title) {
   return new Promise(resolve => {
@@ -1922,13 +2008,19 @@ async function getRuntime() {
     const bin = atob(b64);
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    runtimeCache = HTML2R36S.parseTar(await HTML2R36S.gunzip(bytes));
+    const parsed = HTML2R36S.parseTar(await HTML2R36S.gunzip(bytes));
+    if (![...parsed.keys()].some(p => p.endsWith("/quixjs")))
+      throw new Error("embedded runtime invalid");
+    runtimeCache = parsed;
   } catch (err) {
     setStatus(t("downloadingRuntime"));
     const resp = await fetch($("runtimeurl").value.trim());
     if (!resp.ok) throw new Error("runtime download failed: HTTP " + resp.status);
     const bytes = new Uint8Array(await resp.arrayBuffer());
-    runtimeCache = HTML2R36S.parseTar(await HTML2R36S.gunzip(bytes));
+    const parsed = HTML2R36S.parseTar(await HTML2R36S.gunzip(bytes));
+    if (![...parsed.keys()].some(p => p.endsWith("/quixjs")))
+      throw new Error("downloaded runtime has no quixjs binary");
+    runtimeCache = parsed;
   }
   return runtimeCache;
 }
@@ -1946,15 +2038,13 @@ $("convert").addEventListener("click", async () => {
       developer: $("developer").value.trim(),
       description: $("description").value.trim()
     };
+    const myInfo = info, myCover = coverData;
     const runtime = await getRuntime();
-    let shot = null;
-    if (!coverData) {
-      const shotTitle = HTML2R36S.safeTitle(opts.title || info.title);
-      shot = await canvasScreenshot(shotTitle) ||
-             await HTML2R36S.pngPlaceholder(shotTitle);
-    }
+    const shotTitle = HTML2R36S.safeTitle(opts.title || myInfo.title);
+    const shot = await canvasScreenshot(shotTitle) ||
+                 await HTML2R36S.pngPlaceholder(shotTitle);
     const { entries, portname } =
-      HTML2R36S.buildPortEntries(info, opts, runtime, shot, coverData);
+      HTML2R36S.buildPortEntries(myInfo, opts, runtime, shot, myCover);
     const blob = await HTML2R36S.writeZip(entries, (done, total) => {
       if (done === total || done % 10 === 0)
         setStatus(t("packing", { done, total }));
