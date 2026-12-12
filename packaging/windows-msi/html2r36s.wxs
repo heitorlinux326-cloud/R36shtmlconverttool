@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Instalador MSI do HTML2R36S (WiX v3, compilado com wixl/msitools no Linux).
+  Variaveis passadas pelo build_msi.sh via -D:
+    Version    ex.: 1.3.0
+    ExeSource  caminho do HTML2R36S-*-windows-x64.exe (PyInstaller)
+    IconSource caminho do html2r36s.ico
+  Instala em Program Files\HTML2R36S\HTML2R36S.exe, cria atalhos no menu
+  Iniciar e na area de trabalho e registra desinstalador (ARP).
+  ATENCAO: o UpgradeCode abaixo e a identidade do produto para upgrades;
+  NUNCA mude entre releases, senao o Windows trata como outro produto e
+  nao remove a versao anterior.
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*"
+           Name="HTML2R36S"
+           Language="1033"
+           Version="$(var.Version)"
+           Manufacturer="Heitor"
+           UpgradeCode="434C7083-099D-4E0D-93AF-39B1BD1DFABA">
+    <Package InstallerVersion="500"
+             Compressed="yes"
+             InstallScope="perMachine"
+             Description="HTML2R36S - HTML5 games to PortMaster ports for the R36S"
+             Manufacturer="Heitor" />
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of HTML2R36S is already installed." />
+    <Media Id="1" Cabinet="product.cab" EmbedCab="yes" />
+
+    <Icon Id="html2r36s.ico" SourceFile="$(var.IconSource)" />
+    <Property Id="ARPPRODUCTICON" Value="html2r36s.ico" />
+    <Property Id="ARPURLINFOABOUT"
+              Value="https://github.com/heitorlinux326-cloud/R36shtmlconverttool" />
+    <Property Id="ARPHELPLINK"
+              Value="https://github.com/heitorlinux326-cloud/R36shtmlconverttool" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLFOLDER" Name="HTML2R36S" />
+      </Directory>
+      <Directory Id="ProgramMenuFolder" />
+      <Directory Id="DesktopFolder" />
+    </Directory>
+
+    <DirectoryRef Id="INSTALLFOLDER">
+      <Component Id="MainExecutable" Win64="yes"
+                 Guid="CBB5759C-465E-46DC-8CF5-02BA9E3D9679">
+        <File Id="HTML2R36S.exe" Name="HTML2R36S.exe"
+              Source="$(var.ExeSource)" KeyPath="yes" />
+        <RegistryKey Root="HKLM" Key="Software\HTML2R36S">
+          <RegistryValue Name="InstallFolder" Type="string"
+                         Value="[INSTALLFOLDER]" />
+          <RegistryValue Name="Version" Type="string"
+                         Value="$(var.Version)" />
+        </RegistryKey>
+      </Component>
+    </DirectoryRef>
+
+    <DirectoryRef Id="ProgramMenuFolder">
+      <Component Id="StartMenuShortcut" Win64="yes"
+                 Guid="BEE947E8-356D-4F3A-8640-D6D62B4C1E75">
+        <Shortcut Id="StartMenuShortcut" Name="HTML2R36S"
+                  Description="Convert HTML5 games to PortMaster ports for the R36S"
+                  Target="[INSTALLFOLDER]HTML2R36S.exe"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Icon="html2r36s.ico" />
+        <RegistryValue Root="HKCU" Key="Software\HTML2R36S"
+                       Name="StartMenuShortcut" Type="integer" Value="1"
+                       KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <DirectoryRef Id="DesktopFolder">
+      <Component Id="DesktopShortcut" Win64="yes"
+                 Guid="BB316C8B-F8DC-48B4-8431-5CC08C2C4F60">
+        <Shortcut Id="DesktopShortcut" Name="HTML2R36S"
+                  Description="Convert HTML5 games to PortMaster ports for the R36S"
+                  Target="[INSTALLFOLDER]HTML2R36S.exe"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Icon="html2r36s.ico" />
+        <RegistryValue Root="HKCU" Key="Software\HTML2R36S"
+                       Name="DesktopShortcut" Type="integer" Value="1"
+                       KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <Feature Id="Complete" Title="HTML2R36S" Level="1">
+      <ComponentRef Id="MainExecutable" />
+      <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="DesktopShortcut" />
+    </Feature>
+
+    <!-- O WixUI_Minimal do wixl le "License.rtf" do diretorio atual
+         (build_msi.sh roda a partir desta pasta). -->
+    <UIRef Id="WixUI_Minimal" />
+  </Product>
+</Wix>

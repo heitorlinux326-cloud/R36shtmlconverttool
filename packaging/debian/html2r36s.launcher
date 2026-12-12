@@ -1,0 +1,17 @@
+#!/bin/sh
+# Lancador do HTML2R36S instalado pelo pacote .deb.
+# O nucleo (src/html2r36s.py) ja procura o runtime em
+# <pasta do .py>/assets e respeita HTML2R36S_ASSETS; exportamos a variavel
+# mesmo assim para deixar o caminho explicito e robusto.
+# O caminho e resolvido a partir da localizacao deste script, entao o
+# pacote extraido numa pasta qualquer (dpkg-deb -x) tambem funciona:
+#   <prefixo>/bin/html2r36s -> <prefixo>/lib/html2r36s/
+SELF=$(readlink -f "$0" 2>/dev/null || echo "$0")
+PREFIX=$(CDPATH= cd -- "$(dirname -- "$SELF")/.." && pwd)
+APP_DIR="$PREFIX/lib/html2r36s"
+if [ ! -f "$APP_DIR/html2r36s.py" ]; then
+    APP_DIR="/usr/lib/html2r36s"
+fi
+HTML2R36S_ASSETS="${HTML2R36S_ASSETS:-$APP_DIR/assets}"
+export HTML2R36S_ASSETS
+exec python3 "$APP_DIR/html2r36s.py" "$@"

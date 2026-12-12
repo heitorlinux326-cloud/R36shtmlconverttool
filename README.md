@@ -16,13 +16,22 @@ MV/MZ, Construct, GDevelop, Phaser, PixiJS and three.js games.
 
 ## Using the converter
 
-Download the AppImage from the
-[latest release](https://github.com/heitorlinux326-cloud/R36shtmlconverttool/releases/latest),
-then:
+Download from the
+[latest release](https://github.com/heitorlinux326-cloud/R36shtmlconverttool/releases/latest):
+
+| Platform | File |
+|---|---|
+| Linux (any distro) | `HTML2R36S-1.3.0-x86_64.AppImage` |
+| Linux (Debian/Ubuntu) | `html2r36s_1.3.0_amd64.deb` — new in 1.3.0 |
+| Windows | `HTML2R36S-1.3.0-windows-x64.exe` or `HTML2R36S-1.3.0-windows-x64.msi` (installer, new in 1.3.0) |
+| Android | `HTML2R36S-1.3.0.apk` — new in 1.3.0 |
+| Any phone/browser | `HTML2R36S-mobile.html` (single offline file) |
+
+Then, on Linux:
 
 ```bash
-chmod +x HTML2R36S-1.2.2-x86_64.AppImage
-./HTML2R36S-1.2.2-x86_64.AppImage
+chmod +x HTML2R36S-1.3.0-x86_64.AppImage
+./HTML2R36S-1.3.0-x86_64.AppImage
 ```
 
 1. Pick the **game folder**, a **.zip** (e.g. an HTML5 export from
@@ -35,9 +44,9 @@ chmod +x HTML2R36S-1.2.2-x86_64.AppImage
 It also works from the command line:
 
 ```bash
-./HTML2R36S-1.2.2-x86_64.AppImage ~/games/my-game --fps 30 -o mygame.zip
-./HTML2R36S-1.2.2-x86_64.AppImage game.zip --analyze-only   # report only
-./HTML2R36S-1.2.2-x86_64.AppImage --help
+./HTML2R36S-1.3.0-x86_64.AppImage ~/games/my-game --fps 30 -o mygame.zip
+./HTML2R36S-1.3.0-x86_64.AppImage game.zip --analyze-only   # report only
+./HTML2R36S-1.3.0-x86_64.AppImage --help
 ```
 
 The interface is in English by default; use the language selector in
@@ -113,6 +122,16 @@ D-pad, X, Y, L1, R1, Start and Select still do). The shim lives in
 > not bubble them), touch equivalents were added, and the cursor arrow
 > is drawn onto the game canvas itself. Coordinates also match
 > engines that convert from pageX/CSS size (e.g. GDevelop).
+>
+> 1.3.0 brings a redesigned interface on Linux (GTK4), Windows and
+> mobile — grouped sections, a readable compatibility report with a
+> friendly empty state, clear status/progress — plus new Android
+> (.apk), Debian/Ubuntu (.deb) and Windows installer (.msi)
+> packages. It also hardens extraction against zip bombs (2 GiB /
+> 50,000-file limit with a friendly error), decodes CP437 file names
+> in old Windows zips on mobile, reads zip64 archives on mobile, and
+> fixes the Windows window freezing while analyzing large games and
+> language switching mid-conversion.
 >
 > 1.2.2 is a bug-fix release from a full audit: keyboard events now
 > reach canvas/body/document/window like mouse events do, shell

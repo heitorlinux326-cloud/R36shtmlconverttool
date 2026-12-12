@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=HTML2R36S
+GenericName=HTML5 to PortMaster converter
+Comment=Convert HTML5 games to PortMaster ports for the R36S
+Comment[pt_BR]=Converte jogos HTML5 para ports do PortMaster do R36S
+Exec=html2r36s
+Icon=html2r36s
+Categories=Game;Utility;
+Terminal=false
+StartupWMClass=br.html2r36s.HTML2R36S
+Keywords=R36S;PortMaster;HTML5;game;port;

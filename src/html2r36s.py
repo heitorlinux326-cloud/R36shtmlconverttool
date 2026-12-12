@@ -43,13 +43,20 @@ from pathlib import Path
 from xml.sax.saxutils import escape as xml_escape
 
 APP_NAME = "HTML2R36S"
-APP_VERSION = "1.2.2"
+APP_VERSION = "1.3.0"
 QUIXJS_VERSION = "0.7.0"
 QUIXJS_URL = (
     "https://github.com/lowlevel-1989/quixjs/releases/download/"
     f"{QUIXJS_VERSION}/quixjs-{QUIXJS_VERSION}-linux-aarch64.tar.gz"
 )
 QUIXJS_SOURCE = "https://github.com/lowlevel-1989/quixjs"
+
+# Limites anti zip-bomb na extração (zip do jogo e tar do runtime) e na
+# cópia do jogo para o port. Generosos para jogos HTML — o R36S tem 1 GB
+# de RAM e o relatório já avisa acima de 250 MB — mas impedem um arquivo
+# malicioso/corrompido de encher o disco ou a RAM (mobile) ao extrair.
+MAX_EXTRACT_BYTES = 2 * 1024 ** 3      # 2 GiB descomprimidos no total
+MAX_EXTRACT_ENTRIES = 50_000           # nº máximo de entradas no arquivo
 
 GENRES = [
     "action", "adventure", "arcade", "casino/card", "fps", "platformer",
@@ -375,6 +382,30 @@ Start and Select still do).""",
         "filter_images": "Images",
         "save_dialog": "Save PortMaster port",
         "language_label": "Language:",
+        "archive_too_large": "That archive expands to more than {limit} "
+                             "uncompressed, which is far beyond any HTML "
+                             "game for the R36S, so it was not extracted "
+                             "(zip-bomb protection).",
+        "archive_too_many": "That archive has more than {limit} files, "
+                            "which is far beyond any HTML game for the "
+                            "R36S, so it was not extracted (zip-bomb "
+                            "protection).",
+        "output_is_input": "The output zip is the same file as the game "
+                           "(or cover image) you selected; converting "
+                           "would destroy the original. Choose a "
+                           "different output path.",
+        "report_title": "Compatibility report",
+        "empty_state": "No game selected yet.\n\nPick the game folder, "
+                       "a .zip (e.g. an itch.io HTML5 export) or a "
+                       "single .html above and the compatibility "
+                       "report will show up here.",
+        "status_ready": "Ready.",
+        "status_analyzing": "Analyzing the game…",
+        "status_converting": "Converting…",
+        "status_done": "Done — port created.",
+        "log_title": "Log",
+        "hint_tk": "Tip: pick the game with the buttons, or type/paste "
+                   "its path and press Enter.",
     },
     "pt": {
         "my_game": "Meu Jogo",
@@ -667,6 +698,29 @@ automático, A/B/L2/R2 e o analógico esquerdo não enviam mais teclas
         "filter_images": "Imagens",
         "save_dialog": "Salvar port do PortMaster",
         "language_label": "Idioma:",
+        "archive_too_large": "Esse arquivo expande para mais de {limit} "
+                             "descomprimidos, muito além de qualquer jogo "
+                             "HTML para o R36S, então ele não foi extraído "
+                             "(proteção contra zip-bomb).",
+        "archive_too_many": "Esse arquivo tem mais de {limit} arquivos, "
+                            "muito além de qualquer jogo HTML para o "
+                            "R36S, então ele não foi extraído (proteção "
+                            "contra zip-bomb).",
+        "output_is_input": "O zip de saída é o mesmo arquivo do jogo "
+                           "(ou da capa) selecionado; converter destruiria "
+                           "o original. Escolha outro caminho de saída.",
+        "report_title": "Relatório de compatibilidade",
+        "empty_state": "Nenhum jogo selecionado ainda.\n\nEscolha a pasta "
+                       "do jogo, um .zip (ex.: exportação HTML5 do "
+                       "itch.io) ou um .html único acima e o "
+                       "relatório de compatibilidade aparece aqui.",
+        "status_ready": "Pronto.",
+        "status_analyzing": "Analisando o jogo…",
+        "status_converting": "Convertendo…",
+        "status_done": "Pronto — port criado.",
+        "log_title": "Registro",
+        "hint_tk": "Dica: escolha o jogo pelos botões, ou digite/cole o "
+                   "caminho e aperte Enter.",
     },
 }
 
@@ -789,6 +843,12 @@ class GameInfo:
     def portname(self):
         return slugify(self.title)
 
+    def cleanup(self):
+        """Apaga a extração temporária do zip (se houver). Idempotente."""
+        if self._tmpdir:
+            shutil.rmtree(self._tmpdir, ignore_errors=True)
+            self._tmpdir = None
+
 
 class _IndexParser(html.parser.HTMLParser):
     def __init__(self):
@@ -883,17 +943,63 @@ def _find_index(root):
     return candidates[0]
 
 
+def _extract_base():
+    """Pasta p/ extrair o zip do jogo: cache do usuário (não /tmp, que em
+    muitas distros é tmpfs pequeno e enche com jogo grande)."""
+    base = (os.environ.get("XDG_CACHE_HOME")
+            or os.environ.get("LOCALAPPDATA")  # Windows
+            or Path.home() / ".cache")
+    extract_dir = Path(base) / "html2r36s" / "extract"
+    try:
+        extract_dir.mkdir(parents=True, exist_ok=True)
+        return str(extract_dir)
+    except OSError:
+        return None  # cai para a pasta temporária do sistema
+
+
+def _check_archive_limits(count, total_bytes):
+    if count > MAX_EXTRACT_ENTRIES:
+        raise ValueError(tr("archive_too_many",
+                            limit=f"{MAX_EXTRACT_ENTRIES:,}"))
+    if total_bytes > MAX_EXTRACT_BYTES:
+        raise ValueError(tr("archive_too_large",
+                            limit=human_size(MAX_EXTRACT_BYTES)))
+
+
 def _extract_zip(path):
-    tmp = tempfile.mkdtemp(prefix="html2r36s-")
+    tmp = tempfile.mkdtemp(prefix="html2r36s-", dir=_extract_base())
     root = Path(tmp)
     try:
         with zipfile.ZipFile(path) as z:
-            for member in z.infolist():
-                dest = (root / member.filename).resolve()
+            members = z.infolist()
+            # limites antes de extrair qualquer byte (zip-bomb)
+            _check_archive_limits(len(members),
+                                  sum(m.file_size for m in members))
+            total = 0
+            for member in members:
+                # zips gerados no Windows às vezes usam "\" como separador
+                name = member.filename.replace("\\", "/")
+                if not name or name.endswith("/"):
+                    continue  # entrada de diretório
+                dest = (root / name).resolve()
                 if not dest.is_relative_to(root.resolve()):
                     continue  # zip slip
-                z.extract(member, root)
-    except (zipfile.BadZipFile, RuntimeError, OSError) as exc:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                # cópia em fluxo contando os bytes reais: o tamanho
+                # declarado no cabeçalho pode mentir
+                with z.open(member) as src, open(dest, "wb") as out:
+                    while True:
+                        chunk = src.read(1024 * 256)
+                        if not chunk:
+                            break
+                        total += len(chunk)
+                        _check_archive_limits(len(members), total)
+                        out.write(chunk)
+    except ValueError:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise
+    except (zipfile.BadZipFile, RuntimeError, NotImplementedError,
+            OSError) as exc:
         shutil.rmtree(tmp, ignore_errors=True)
         raise ValueError(tr("bad_zip")) from exc
     # zip com uma única pasta dentro: usa ela como raiz
@@ -979,6 +1085,15 @@ def analyze_game(source):
     else:
         raise ValueError(tr("select_input"))
 
+    try:
+        return _analyze_extracted(source, root, tmpdir, single_html)
+    except Exception:
+        if tmpdir:
+            shutil.rmtree(tmpdir, ignore_errors=True)
+        raise
+
+
+def _analyze_extracted(source, root, tmpdir, single_html):
     if single_html:
         index_rel = Path(single_html)
     else:
@@ -1878,11 +1993,24 @@ def assets_dir():
 
 
 def _runtime_from_tarball(tar_path, dest):
-    import tarfile
     dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
+    try:
+        return _extract_tarball(tar_path, dest)
+    except Exception:
+        shutil.rmtree(dest, ignore_errors=True)  # sem runtime parcial
+        raise
+
+
+def _extract_tarball(tar_path, dest):
+    import tarfile
     with tarfile.open(tar_path) as tar:
-        for member in tar.getmembers():
+        members = tar.getmembers()
+        _check_archive_limits(
+            len(members),
+            sum(m.size for m in members if m.isfile()))
+        total = 0
+        for member in members:
             parts = Path(member.name).parts
             if len(parts) < 2:
                 continue
@@ -1895,7 +2023,13 @@ def _runtime_from_tarball(tar_path, dest):
             elif member.isfile():
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with tar.extractfile(member) as src, open(target, "wb") as out:
-                    shutil.copyfileobj(src, out)
+                    while True:
+                        chunk = src.read(1024 * 256)
+                        if not chunk:
+                            break
+                        total += len(chunk)
+                        _check_archive_limits(len(members), total)
+                        out.write(chunk)
     # normaliza para o layout do port
     binary = dest / "quixjs"
     if binary.is_file():
@@ -1921,8 +2055,12 @@ def ensure_runtime(log=lambda msg: None):
                   or Path.home() / ".cache")
     cache = Path(cache_base) / "html2r36s"
     runtime = cache / f"runtime-aarch64-{QUIXJS_VERSION}"
-    if (runtime / "quixjs.aarch64").is_file() and (runtime / "libs.aarch64").is_dir():
-        return runtime
+    if ((runtime / "quixjs.aarch64").is_file()
+            and (runtime / "libs.aarch64").is_dir()
+            and (runtime / "fonts").is_dir()
+            and (runtime / "licenses").is_dir()
+            and (runtime / "VERSION").is_file()):
+        return runtime  # cache completo; parcial é refeito abaixo
     assets = assets_dir()
     if assets:
         try:
@@ -2245,6 +2383,17 @@ def convert(info, opts, out_zip, log=lambda msg: None):
     if out_zip.suffix.lower() != ".zip":
         out_zip = out_zip.with_suffix(".zip")
     out_zip.parent.mkdir(parents=True, exist_ok=True)
+    # nunca destruir o jogo/capa selecionados sobrescrevendo o original
+    for protected in (info.source,
+                      Path(opts.cover_image).expanduser()
+                      if opts.cover_image else None):
+        if protected is not None and Path(protected).is_file():
+            try:
+                same = Path(protected).resolve() == out_zip.resolve()
+            except OSError:
+                same = False
+            if same:
+                raise ValueError(tr("output_is_input"))
 
     log(tr("converting", title=title, portname=portname,
            width=opts.width, height=opts.height, fps=opts.fps,
@@ -2252,7 +2401,10 @@ def convert(info, opts, out_zip, log=lambda msg: None):
 
     runtime = ensure_runtime(log) if opts.include_runtime else None
 
-    with tempfile.TemporaryDirectory(prefix="html2r36s-port-") as tmp:
+    # staging ao lado do zip de saída (mesmo disco): /tmp costuma ser
+    # tmpfs pequeno e um jogo grande encheria a RAM ao copiar
+    with tempfile.TemporaryDirectory(prefix=".html2r36s-port-",
+                                     dir=out_zip.parent) as tmp:
         stage = Path(tmp)
         port_dir = stage / portname
         gamedata = port_dir / "gamedata"
@@ -2261,8 +2413,16 @@ def convert(info, opts, out_zip, log=lambda msg: None):
         # arquivos do jogo (sem lixo de sistema/VCS)
         skip_dirs = {"__MACOSX", ".git"}
         copied = 0
+        copied_bytes = 0
+        stage_resolved = stage.resolve()
         for dirpath, dirnames, filenames in _walk(info.root):
             dirnames[:] = [d for d in dirnames if d not in skip_dirs]
+            # saída dentro da pasta do jogo: não copiar o próprio staging
+            dirnames[:] = [
+                d for d in dirnames
+                if (Path(dirpath) / d).resolve() != stage_resolved
+                and not (Path(dirpath) / d).resolve()
+                .is_relative_to(stage_resolved)]
             rel_dir = Path(dirpath).relative_to(info.root)
             for name in filenames:
                 if name in (".DS_Store", "Thumbs.db"):
@@ -2279,6 +2439,8 @@ def convert(info, opts, out_zip, log=lambda msg: None):
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(src, dest)
                 copied += 1
+                copied_bytes += dest.stat().st_size
+                _check_archive_limits(copied, copied_bytes)
         log(tr("game_copied", count=copied, size=human_size(info.total_size)))
 
         # scripts inline extraídos do index.html
@@ -2443,19 +2605,22 @@ def run_cli(argv, allow_gui=True):
         return run_gui()
 
     info = analyze_game(args.entrada)
-    print(describe(info))
-    if args.analyze_only:
+    try:
+        print(describe(info))
+        if args.analyze_only:
+            return 0
+        opts = ConvertOptions(
+            title=args.title, portname=args.portname, width=args.width,
+            height=args.height, fps=args.fps, genre=args.genre,
+            description=args.description, developer=args.developer,
+            controls=args.controls, mouse=args.mouse, scaling=args.scaling,
+            include_runtime=not args.no_runtime,
+            shrink_images=not args.no_shrink_images, cover_image=args.cover)
+        out = args.saida or f"{slugify(args.title or info.title)}.zip"
+        convert(info, opts, out, log=print)
         return 0
-    opts = ConvertOptions(
-        title=args.title, portname=args.portname, width=args.width,
-        height=args.height, fps=args.fps, genre=args.genre,
-        description=args.description, developer=args.developer,
-        controls=args.controls, mouse=args.mouse, scaling=args.scaling,
-        include_runtime=not args.no_runtime,
-        shrink_images=not args.no_shrink_images, cover_image=args.cover)
-    out = args.saida or f"{slugify(args.title or info.title)}.zip"
-    convert(info, opts, out, log=print)
-    return 0
+    finally:
+        info.cleanup()
 
 
 # ---------------------------------------------------------------------------
@@ -2477,25 +2642,70 @@ def run_gui():
 
     import threading
 
-    state = {"info": None, "busy": False, "source": None}
+    # libadwaita não é usado de propósito: não está no cache apt do build
+    # e embuti-la no AppImage (lib + typelib + schemas) inchava o pacote e
+    # arriscava quebrar em distros com glibc antiga. GTK4 puro com CSS,
+    # frames e ícones simbólicos do tema Adwaita já embutido dá o mesmo
+    # acabamento sem dependência nova.
+    state = {"info": None, "busy": False, "analyzing": False,
+             "source": None, "gen": 0, "ui": None}
 
     app = Gtk.Application(application_id="br.html2r36s.HTML2R36S")
 
-    def build_window():
-        window = Gtk.ApplicationWindow(application=app)
-        window.set_title(tr("window_title", app=APP_NAME))
-        window.set_default_size(780, 800)
+    css = Gtk.CssProvider()
+    css.load_from_data(b"""
+        .section-title { font-weight: bold; font-size: 1.02em; }
+        frame.section > border { border-radius: 12px; }
+        .convert-button { padding: 12px; font-weight: bold;
+                          font-size: 1.05em; }
+        .status-label { font-weight: 600; }
+        textview.report { font-size: 0.98em; }
+        textview.log { font-family: monospace; font-size: 0.9em; }
+    """)
+    css_done = [False]
 
+    def icon_button(icon_name, label):
+        button = Gtk.Button()
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        box.set_halign(Gtk.Align.CENTER)
+        box.append(Gtk.Image.new_from_icon_name(icon_name))
+        box.append(Gtk.Label(label=label))
+        button.set_child(box)
+        return button
+
+    def build_window(saved=None):
+        saved = saved or {}
+        ui = {"alive": True}
+        state["ui"] = ui
+        window = Gtk.ApplicationWindow(application=app)
+        ui["window"] = window
+        window.set_title(tr("window_title", app=APP_NAME))
+        window.set_default_size(820, 900)
+
+        def on_destroy(_win):
+            ui["alive"] = False
+            if state["ui"] is ui:
+                state["ui"] = None
+        window.connect("destroy", on_destroy)
+
+        # --- cabeçalho ---
         header = Gtk.HeaderBar()
-        title_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        title_label = Gtk.Label(label=f"<b>{APP_NAME}</b>", use_markup=True)
-        subtitle_label = Gtk.Label(
-            label=tr("subtitle"))
-        subtitle_label.add_css_class("dim-label")
-        title_box.append(title_label)
-        title_box.append(subtitle_label)
+        title_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL,
+                            spacing=10)
+        app_icon = Gtk.Image.new_from_icon_name(
+            "applications-games-symbolic")
+        app_icon.set_pixel_size(28)
+        title_box.append(app_icon)
+        title_text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        title_text.append(Gtk.Label(label=f"<b>{APP_NAME}</b>",
+                                    use_markup=True, xalign=0))
+        subtitle = Gtk.Label(label=tr("subtitle"), xalign=0)
+        subtitle.add_css_class("dim-label")
+        title_text.append(subtitle)
+        title_box.append(title_text)
         header.set_title_widget(title_box)
-        lang_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        lang_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL,
+                           spacing=6)
         lang_box.append(Gtk.Label(label=tr("language_label")))
         lang_drop = Gtk.DropDown(
             model=Gtk.StringList.new(["English", "Português"]))
@@ -2504,43 +2714,43 @@ def run_gui():
         header.pack_end(lang_box)
         window.set_titlebar(header)
 
-        def on_language_changed(drop, _param):
-            new_lang = ["en", "pt"][drop.get_selected()]
-            if new_lang == LANG:
-                return
-            # troca de idioma reiniciando o processo com --lang
-            script = os.path.abspath(sys.argv[0])
-            os.execv(sys.executable,
-                     [sys.executable, script, "--lang", new_lang])
-
-        lang_drop.connect("notify::selected", on_language_changed)
-
-        css = Gtk.CssProvider()
-        css.load_from_data(b"""
-            .section-title { font-weight: bold; font-size: 1.05em;
-                             margin-top: 6px; }
-            .convert-button { padding: 10px; font-weight: bold; }
-            textview.log { font-family: monospace; font-size: 0.92em; }
-        """)
-        Gtk.StyleContext.add_provider_for_display(
-            Gdk.Display.get_default(), css,
-            Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        if not css_done[0]:
+            Gtk.StyleContext.add_provider_for_display(
+                Gdk.Display.get_default(), css,
+                Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+            css_done[0] = True
 
         scrolled = Gtk.ScrolledWindow()
         scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        root_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        root_box.set_margin_top(14)
-        root_box.set_margin_bottom(14)
-        root_box.set_margin_start(16)
-        root_box.set_margin_end(16)
+        root_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=11)
+        root_box.set_margin_top(16)
+        root_box.set_margin_bottom(16)
+        root_box.set_margin_start(18)
+        root_box.set_margin_end(18)
         scrolled.set_child(root_box)
         window.set_child(scrolled)
 
-        def section(text):
-            label = Gtk.Label(label=text, xalign=0)
+        def section(icon_name, text):
+            frame = Gtk.Frame()
+            frame.add_css_class("section")
+            label_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL,
+                                spacing=6)
+            label_box.set_margin_start(6)
+            label_box.set_margin_end(6)
+            label_box.append(Gtk.Image.new_from_icon_name(icon_name))
+            label = Gtk.Label(label=text)
             label.add_css_class("section-title")
-            root_box.append(label)
-            return label
+            label_box.append(label)
+            frame.set_label_widget(label_box)
+            inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL,
+                            spacing=10)
+            inner.set_margin_top(9)
+            inner.set_margin_bottom(9)
+            inner.set_margin_start(14)
+            inner.set_margin_end(14)
+            frame.set_child(inner)
+            root_box.append(frame)
+            return inner
 
         def entry_row(placeholder=""):
             entry = Gtk.Entry()
@@ -2548,63 +2758,123 @@ def run_gui():
             entry.set_hexpand(True)
             return entry
 
-        # --- log (definido cedo: usado por tudo) ---
-        log_view = Gtk.TextView()
-        log_view.set_editable(False)
-        log_view.set_cursor_visible(False)
-        log_view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
-        log_view.add_css_class("log")
+        # --- relatório + log (definidos cedo: usados por tudo) ---
+        def text_view(css_class, min_height):
+            view = Gtk.TextView()
+            view.set_editable(False)
+            view.set_cursor_visible(False)
+            view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+            view.set_left_margin(10)
+            view.set_right_margin(10)
+            view.set_top_margin(8)
+            view.set_bottom_margin(8)
+            view.add_css_class(css_class)
+            scroll = Gtk.ScrolledWindow()
+            scroll.set_min_content_height(min_height)
+            scroll.set_child(view)
+            scroll.add_css_class("card")
+            return view, scroll
+
+        report_view, report_scroll = text_view("report", 80)
+        report_buffer = report_view.get_buffer()
+        log_view, log_scroll = text_view("log", 84)
+        log_scroll.set_vexpand(True)
         log_buffer = log_view.get_buffer()
+
+        def set_report(text):
+            report_buffer.set_text(text)
 
         def log(msg):
             def append():
+                if not ui["alive"] or state["ui"] is not ui:
+                    return False
                 end = log_buffer.get_end_iter()
                 log_buffer.insert(end, str(msg) + "\n")
-                mark = log_buffer.create_mark(None, log_buffer.get_end_iter(),
-                                              False)
+                mark = log_buffer.create_mark(
+                    None, log_buffer.get_end_iter(), False)
                 log_view.scroll_mark_onscreen(mark)
                 log_buffer.delete_mark(mark)
                 return False
             GLib.idle_add(append)
 
+        # --- status / progresso ---
+        spinner = Gtk.Spinner()
+        status_label = Gtk.Label(label=tr("status_ready"), xalign=0)
+        status_label.add_css_class("status-label")
+        progress = Gtk.ProgressBar()
+        progress.set_hexpand(True)
+        progress.set_show_text(False)
+        progress.set_valign(Gtk.Align.CENTER)
+
+        def set_status(text, spinning=False):
+            status_label.set_text(text)
+            if spinning:
+                spinner.start()
+            else:
+                spinner.stop()
+                progress.set_fraction(0)
+
+        def pulse():
+            if (state["busy"] or state["analyzing"]) \
+                    and ui["alive"] and state["ui"] is ui:
+                progress.pulse()
+                return True
+            progress.set_fraction(0)
+            return False
+
+        def refresh_sensitivity():
+            idle = not state["busy"] and not state["analyzing"]
+            for widget in ui.get("lockable", []):
+                widget.set_sensitive(idle)
+            convert_btn.set_sensitive(idle)
+
         def show_error(message):
+            ui["log_expander"].set_expanded(True)
             log(tr("error_prefix", message=message))
-            try:
-                dialog = Gtk.AlertDialog(message=str(message))
-                dialog.show(window)
-            except Exception:  # noqa: BLE001 - versões antigas do GTK4
-                pass
+            set_status(tr("status_ready"))
+            if ui["alive"]:
+                try:
+                    dialog = Gtk.AlertDialog(message=str(message))
+                    dialog.show(window)
+                except Exception:  # noqa: BLE001 - GTK4 antigo
+                    pass
 
         # --- 1. origem ---
-        section(tr("section1"))
-        source_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        box1 = section("folder-open-symbolic", tr("section1"))
+        source_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL,
+                             spacing=8)
         source_entry = entry_row(tr("source_placeholder"))
-        folder_btn = Gtk.Button(label=tr("folder_btn"))
-        file_btn = Gtk.Button(label=tr("file_btn"))
+        folder_btn = icon_button("folder-open-symbolic", tr("folder_btn"))
+        file_btn = icon_button("document-open-symbolic", tr("file_btn"))
         source_row.append(source_entry)
         source_row.append(folder_btn)
         source_row.append(file_btn)
-        root_box.append(source_row)
-        hint = Gtk.Label(
-            label=tr("hint"),
-            xalign=0)
+        box1.append(source_row)
+        hint = Gtk.Label(label=tr("hint"), xalign=0)
         hint.add_css_class("dim-label")
-        root_box.append(hint)
+        hint.set_wrap(True)
+        box1.append(hint)
+
+        # relatório de compatibilidade (estado vazio amigável)
+        box_report = section("dialog-information-symbolic",
+                             tr("report_title"))
+        box_report.append(report_scroll)
+        set_report(tr("empty_state"))
 
         # --- 2. dados do port ---
-        section(tr("section2"))
+        box2 = section("emblem-ok-symbolic", tr("section2"))
         grid = Gtk.Grid(column_spacing=10, row_spacing=8)
-        grid.set_column_homogeneous(False)
-        root_box.append(grid)
+        box2.append(grid)
 
-        def grid_field(row, col, label_text, widget):
+        def grid_field(row, col, label_text, widget, span=1):
             label = Gtk.Label(label=label_text, xalign=1)
             grid.attach(label, col, row, 1, 1)
             widget.set_hexpand(True)
-            grid.attach(widget, col + 1, row, 1, 1)
+            grid.attach(widget, col + 1, row, span, 1)
             return widget
 
-        title_entry = grid_field(0, 0, tr("title_label"), entry_row(tr("title_placeholder")))
+        title_entry = grid_field(0, 0, tr("title_label"),
+                                 entry_row(tr("title_placeholder")))
         portname_entry = grid_field(0, 2, tr("portname_label"),
                                     entry_row(tr("portname_placeholder")))
 
@@ -2614,7 +2884,8 @@ def run_gui():
             return Gtk.SpinButton(adjustment=adj, numeric=True)
 
         width_spin = grid_field(1, 0, tr("width_label"), spin(640, 64, 3840))
-        height_spin = grid_field(1, 2, tr("height_label"), spin(480, 64, 2160))
+        height_spin = grid_field(1, 2, tr("height_label"),
+                                 spin(480, 64, 2160))
 
         fps_drop = Gtk.DropDown(model=Gtk.StringList.new(["60", "30"]))
         grid_field(2, 0, "FPS:", fps_drop)
@@ -2623,30 +2894,33 @@ def run_gui():
         genre_drop.set_selected(GENRES.index("other"))
         grid_field(2, 2, tr("genre_label"), genre_drop)
 
-        desc_entry = grid_field(3, 0, tr("desc_label"), entry_row(tr("optional")))
-        dev_entry = grid_field(3, 2, tr("dev_label"), entry_row(tr("optional")))
+        desc_entry = grid_field(3, 0, tr("desc_label"),
+                                entry_row(tr("optional")))
+        dev_entry = grid_field(3, 2, tr("dev_label"),
+                               entry_row(tr("optional")))
 
         controls_drop = Gtk.DropDown(model=Gtk.StringList.new([
             tr("controls_auto"), tr("controls_launcher"),
             tr("controls_gamepad"),
         ]))
-        grid_field(4, 0, tr("controls_label"), controls_drop)
-        grid.attach(Gtk.Label(label=""), 2, 4, 2, 1)
+        grid_field(4, 0, tr("controls_label"), controls_drop, span=3)
 
         scaling_drop = Gtk.DropDown(model=Gtk.StringList.new([
             tr("scaling_sharp"), tr("scaling_smooth"), tr("scaling_pixel"),
         ]))
+        scaling_drop.set_valign(Gtk.Align.CENTER)
         grid_field(5, 0, tr("scaling_label"), scaling_drop)
 
-        runtime_check = Gtk.CheckButton(
-            label=tr("runtime_check"), active=True)
-        grid.attach(runtime_check, 2, 5, 2, 1)
-        shrink_check = Gtk.CheckButton(
-            label=tr("shrink_check"),
-            active=True)
-        grid.attach(shrink_check, 1, 6, 3, 1)
+        checks = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        runtime_check = Gtk.CheckButton(label=tr("runtime_check"),
+                                        active=True)
+        shrink_check = Gtk.CheckButton(label=tr("shrink_check"),
+                                       active=True)
         mouse_check = Gtk.CheckButton(label=tr("mouse_check"))
-        grid.attach(mouse_check, 1, 7, 3, 1)
+        checks.append(runtime_check)
+        checks.append(shrink_check)
+        checks.append(mouse_check)
+        grid.attach(checks, 2, 5, 2, 1)
 
         def on_controls_changed(drop, _param):
             # launcher: mouse não se aplica (botões mapeados no menu)
@@ -2654,65 +2928,174 @@ def run_gui():
 
         controls_drop.connect("notify::selected", on_controls_changed)
 
-        cover_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        cover_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL,
+                            spacing=8)
         cover_label = Gtk.Label(label=tr("cover_label"), xalign=1)
         cover_entry = entry_row(tr("cover_placeholder"))
-        cover_btn = Gtk.Button(label=tr("image_btn"))
+        cover_btn = icon_button("image-x-generic-symbolic",
+                                tr("image_btn"))
         cover_row.append(cover_label)
         cover_row.append(cover_entry)
         cover_row.append(cover_btn)
-        root_box.append(cover_row)
+        box2.append(cover_row)
 
         # --- 3. saída ---
-        section(tr("section3"))
-        out_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        box3 = section("document-save-symbolic", tr("section3"))
+        out_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL,
+                          spacing=8)
         out_entry = entry_row(tr("out_placeholder"))
-        save_btn = Gtk.Button(label=tr("save_btn"))
+        save_btn = icon_button("document-save-as-symbolic", tr("save_btn"))
         out_row.append(out_entry)
         out_row.append(save_btn)
-        root_box.append(out_row)
+        box3.append(out_row)
 
-        progress = Gtk.ProgressBar()
-        progress.set_show_text(False)
-        root_box.append(progress)
+        status_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL,
+                             spacing=10)
+        status_row.append(spinner)
+        status_row.append(status_label)
+        status_row.append(progress)
+        box3.append(status_row)
 
-        convert_btn = Gtk.Button(label=tr("convert_btn"))
+        convert_btn = icon_button("media-playback-start-symbolic",
+                                  tr("convert_btn"))
         convert_btn.add_css_class("suggested-action")
         convert_btn.add_css_class("convert-button")
-        root_box.append(convert_btn)
+        box3.append(convert_btn)
 
-        log_scrolled = Gtk.ScrolledWindow()
-        log_scrolled.set_min_content_height(170)
-        log_scrolled.set_vexpand(True)
-        log_scrolled.set_child(log_view)
-        log_scrolled.add_css_class("card")
-        root_box.append(log_scrolled)
+        # log recolhido: relatório + status já contam a história; o log
+        # abre sozinho ao converter ou quando algo dá errado
+        log_expander = Gtk.Expander(label=tr("log_title"))
+        log_expander.set_child(log_scroll)
+        root_box.append(log_expander)
+        ui["log_expander"] = log_expander
 
-        # --- análise ---
-        def apply_info(info):
+        ui["lockable"] = [source_entry, folder_btn, file_btn, cover_btn,
+                          save_btn, lang_drop]
+
+        # --- campos salvos (troca de idioma sem reiniciar o processo) ---
+        def save_fields():
+            start, end = log_buffer.get_bounds()
+            rstart, rend = report_buffer.get_bounds()
+            return {
+                "source": source_entry.get_text(),
+                "title": title_entry.get_text(),
+                "portname": portname_entry.get_text(),
+                "width": width_spin.get_value(),
+                "height": height_spin.get_value(),
+                "fps": fps_drop.get_selected(),
+                "genre": genre_drop.get_selected(),
+                "desc": desc_entry.get_text(),
+                "dev": dev_entry.get_text(),
+                "controls": controls_drop.get_selected(),
+                "scaling": scaling_drop.get_selected(),
+                "runtime": runtime_check.get_active(),
+                "shrink": shrink_check.get_active(),
+                "mouse": mouse_check.get_active(),
+                "cover": cover_entry.get_text(),
+                "out": out_entry.get_text(),
+                "log": log_buffer.get_text(start, end, False),
+                "report": report_buffer.get_text(rstart, rend, False),
+            }
+
+        def restore_fields(fields):
+            source_entry.set_text(fields.get("source", ""))
+            title_entry.set_text(fields.get("title", ""))
+            portname_entry.set_text(fields.get("portname", ""))
+            width_spin.set_value(fields.get("width", 640))
+            height_spin.set_value(fields.get("height", 480))
+            fps_drop.set_selected(fields.get("fps", 0))
+            genre_drop.set_selected(fields.get("genre",
+                                               GENRES.index("other")))
+            desc_entry.set_text(fields.get("desc", ""))
+            dev_entry.set_text(fields.get("dev", ""))
+            controls_drop.set_selected(fields.get("controls", 0))
+            scaling_drop.set_selected(fields.get("scaling", 0))
+            runtime_check.set_active(fields.get("runtime", True))
+            shrink_check.set_active(fields.get("shrink", True))
+            mouse_check.set_active(fields.get("mouse", False))
+            on_controls_changed(controls_drop, None)
+            cover_entry.set_text(fields.get("cover", ""))
+            out_entry.set_text(fields.get("out", ""))
+            if fields.get("report"):
+                set_report(fields["report"])
+            if fields.get("log"):
+                log_buffer.set_text(fields["log"])
+
+        def on_language_changed(drop, _param):
+            new_lang = ["en", "pt"][drop.get_selected()]
+            if state["busy"] or state["analyzing"]:
+                # não reconstruir a janela com worker rodando; desfaz a
+                # seleção para o seletor não mentir o idioma atual
+                drop.set_selected(0 if LANG == "en" else 1)
+                return
+            if new_lang == LANG:
+                return
+            fields = save_fields()
+            set_lang(new_lang)
+            new_window = build_window(fields)
+            new_window.present()
+            window.destroy()
+
+        lang_drop.connect("notify::selected", on_language_changed)
+
+        # --- análise (fora da thread da UI, resultado obsoleto descartado)
+        def apply_info(info, gen):
+            if gen != state["gen"] or state["ui"] is not ui \
+                    or not ui["alive"]:
+                info.cleanup()
+                return False
+            state["analyzing"] = False
+            old = state["info"]
+            if old is not None and old is not info:
+                old.cleanup()  # extração do jogo anterior não vaza
             state["info"] = info
             state["source"] = str(info.source)
             title_entry.set_text(info.title)
             portname_entry.set_text(info.portname)
             width_spin.set_value(info.width)
             height_spin.set_value(info.height)
+            # campos do jogo anterior não vazam para o novo
+            desc_entry.set_text("")
+            dev_entry.set_text("")
+            cover_entry.set_text("")
             out_entry.set_text(str(Path.home() / f"{info.portname}.zip"))
-            log(describe(info))
-            log("—")
+            set_report(describe(info))
+            log(describe(info).splitlines()[0])
+            set_status(tr("status_ready"))
+            refresh_sensitivity()
+            return False
+
+        def analyze_failed(message, gen):
+            if gen != state["gen"] or state["ui"] is not ui:
+                return False
+            state["analyzing"] = False
+            if state["info"] is not None:
+                state["info"].cleanup()
+            state["info"] = None
+            state["source"] = None
+            set_report(tr("empty_state"))
+            refresh_sensitivity()
+            show_error(message)
             return False
 
         def analyze(path):
-            if not path:
+            if not path or state["busy"] or state["analyzing"]:
                 return
             source_entry.set_text(str(path))
+            state["gen"] += 1
+            gen = state["gen"]
+            state["analyzing"] = True
+            set_status(tr("status_analyzing"), spinning=True)
+            refresh_sensitivity()
+            GLib.timeout_add(120, pulse)
 
             def work():
                 try:
                     info = analyze_game(path)
                 except Exception as exc:  # noqa: BLE001
-                    GLib.idle_add(show_error, str(exc))
+                    GLib.idle_add(analyze_failed, str(exc), gen)
                     return
-                GLib.idle_add(apply_info, info)
+                GLib.idle_add(apply_info, info, gen)
 
             threading.Thread(target=work, daemon=True).start()
 
@@ -2725,9 +3108,8 @@ def run_gui():
 
         def on_folder_clicked(_btn):
             dialog = Gtk.FileDialog(title=tr("folder_dialog"), modal=True)
-            dialog.select_folder(
-                window, None,
-                lambda d, r: _folder_done(d, r))
+            dialog.select_folder(window, None,
+                                 lambda d, r: _folder_done(d, r))
 
         def _folder_done(dialog, result):
             try:
@@ -2757,7 +3139,8 @@ def run_gui():
         def on_cover_clicked(_btn):
             dialog = Gtk.FileDialog(title=tr("cover_dialog"), modal=True)
             filters = Gio.ListStore.new(Gtk.FileFilter)
-            filters.append(file_filter(tr("filter_images"), ["*.png", "*.jpg", "*.jpeg"]))
+            filters.append(file_filter(tr("filter_images"),
+                                       ["*.png", "*.jpg", "*.jpeg"]))
             dialog.set_filters(filters)
             dialog.open(window, None, lambda d, r: _cover_done(d, r))
 
@@ -2796,6 +3179,8 @@ def run_gui():
         drop = Gtk.DropTarget.new(Gio.File, Gdk.DragAction.COPY)
 
         def on_drop(_target, value, _x, _y):
+            if state["busy"] or state["analyzing"]:
+                return False
             if isinstance(value, Gio.File) and value.get_path():
                 analyze(value.get_path())
                 return True
@@ -2805,15 +3190,8 @@ def run_gui():
         window.add_controller(drop)
 
         # --- conversão ---
-        def pulse():
-            if state["busy"]:
-                progress.pulse()
-                return True
-            progress.set_fraction(0)
-            return False
-
         def on_convert_clicked(_btn):
-            if state["busy"]:
+            if state["busy"] or state["analyzing"]:
                 return
             info = state["info"]
             path = source_entry.get_text().strip()
@@ -2829,7 +3207,8 @@ def run_gui():
             if not out:
                 show_error(tr("choose_out"))
                 return
-            controls = ["auto", "launcher", "gamepad"][controls_drop.get_selected()]
+            controls = ["auto", "launcher",
+                        "gamepad"][controls_drop.get_selected()]
             scaling = ["sharp", "smooth",
                        "pixel_perfect"][scaling_drop.get_selected()]
             opts = ConvertOptions(
@@ -2847,17 +3226,30 @@ def run_gui():
                 shrink_images=shrink_check.get_active(),
                 cover_image=cover_entry.get_text())
             state["busy"] = True
-            convert_btn.set_sensitive(False)
+            ui["log_expander"].set_expanded(True)
+            set_status(tr("status_converting"), spinning=True)
+            refresh_sensitivity()
             GLib.timeout_add(120, pulse)
 
             def finish(ok, message):
                 state["busy"] = False
-                convert_btn.set_sensitive(True)
-                progress.set_fraction(1.0 if ok else 0)
+                if state["ui"] is not ui or not ui["alive"]:
+                    return False
+                refresh_sensitivity()
                 if ok:
+                    progress.set_fraction(1.0)
+                    set_status(tr("status_done"))
+                    progress.set_fraction(1.0)
                     log(tr("port_created", path=message))
                     log(tr("install_instructions_log"))
+                    try:
+                        dialog = Gtk.AlertDialog(
+                            message=tr("port_created", path=message))
+                        dialog.show(window)
+                    except Exception:  # noqa: BLE001
+                        pass
                 else:
+                    set_status(tr("status_ready"))
                     show_error(message)
                 return False
 
@@ -2873,9 +3265,13 @@ def run_gui():
 
         convert_btn.connect("clicked", on_convert_clicked)
 
-        log(tr("welcome_log", app=APP_NAME, version=APP_VERSION,
-               quixjs=QUIXJS_VERSION))
-        log(tr("select_to_start"))
+        if saved:
+            restore_fields(saved)
+        else:
+            log(tr("welcome_log", app=APP_NAME, version=APP_VERSION,
+                   quixjs=QUIXJS_VERSION))
+            log(tr("select_to_start"))
+        refresh_sensitivity()
         return window
 
     def on_activate(application):
@@ -2886,7 +3282,6 @@ def run_gui():
 
     app.connect("activate", on_activate)
     return app.run([])
-
 
 def main():
     argv = sys.argv[1:]

@@ -5,45 +5,96 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HTML2R36S — HTML games for the R36S</title>
 <style>
-  :root { color-scheme: dark; --bg:#14141c; --card:#1e1e2a; --fg:#f0f0f5;
-          --muted:#a8a8bc; --accent:#f0b43c; --accent-fg:#1a1405; --border:#34344a; }
+  :root { color-scheme: dark; --bg:#12121a; --bg2:#1a1a28; --card:#1e1e2c;
+          --fg:#f0f0f5; --muted:#a8a8bc; --accent:#f0b43c;
+          --accent-fg:#1a1405; --border:#34344a; --field:#14141e;
+          --error:#ff8a8a; --ok:#8ad98a; }
+  @media (prefers-color-scheme: light) {
+    :root { color-scheme: light; --bg:#f2f2f7; --bg2:#e8e8f2;
+            --card:#ffffff; --fg:#1a1a24; --muted:#5a5a6e;
+            --border:#d4d4e2; --field:#f7f7fb; --error:#b00020;
+            --ok:#1b6b1b; }
+  }
   * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--fg);
+  body { margin:0; color:var(--fg);
+         background:linear-gradient(180deg, var(--bg2), var(--bg) 320px);
          font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
          font-size:17px; line-height:1.45; }
-  main { max-width:640px; margin:0 auto; padding:16px 14px 48px; }
-  header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
-  h1 { font-size:26px; margin:8px 0 2px; }
+  main { max-width:640px; margin:0 auto; padding:18px 14px 48px; }
+  header { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+  h1 { font-size:28px; margin:6px 0 2px; letter-spacing:.2px; }
   .subtitle { color:var(--muted); margin:0 0 18px; }
   section { background:var(--card); border:1px solid var(--border);
-            border-radius:14px; padding:16px; margin-bottom:16px; }
-  h2 { font-size:18px; margin:0 0 12px; }
-  label { display:block; font-size:14px; color:var(--muted); margin:12px 0 4px; }
+            border-radius:16px; padding:18px; margin-bottom:16px;
+            box-shadow:0 6px 24px rgba(0,0,0,.18); }
+  h2 { font-size:18px; margin:0 0 14px; padding-left:10px;
+       border-left:4px solid var(--accent); }
+  h3 { font-size:15px; margin:16px 0 8px; color:var(--muted);
+       text-transform:uppercase; letter-spacing:.06em; }
+  label { display:block; font-size:14px; color:var(--muted); margin:14px 0 5px; }
   input[type=text], input[type=number], input[type=url], select, textarea {
     width:100%; padding:13px 12px; font-size:17px; color:var(--fg);
-    background:#14141e; border:1px solid var(--border); border-radius:10px; }
+    background:var(--field); border:1px solid var(--border);
+    border-radius:11px; }
+  input:focus-visible, select:focus-visible, textarea:focus-visible,
+  button:focus-visible, .filebtn:focus-visible, summary:focus-visible {
+    outline:2px solid var(--accent); outline-offset:2px; }
+  input:disabled, select:disabled, textarea:disabled { opacity:.45; }
+  input[type=checkbox] { accent-color:var(--accent); }
   textarea { min-height:64px; resize:vertical; }
-  .row { display:flex; gap:12px; } .row > div { flex:1; }
-  .filebtn { display:block; text-align:center; padding:18px 12px; font-size:18px;
-             font-weight:600; background:var(--accent); color:var(--accent-fg);
-             border-radius:12px; cursor:pointer; }
-  .filebtn:active { filter:brightness(1.15); }
+  .row { display:flex; gap:12px; flex-wrap:wrap; }
+  .row > div { flex:1 1 120px; }
+  .filebtn { display:block; text-align:center; padding:19px 12px;
+             font-size:18px; font-weight:700; background:var(--accent);
+             color:var(--accent-fg); border-radius:13px; cursor:pointer;
+             box-shadow:0 4px 16px rgba(240,180,60,.35); }
+  .filebtn:active { filter:brightness(1.12); }
   input[type=file] { position:absolute; width:1px; height:1px; opacity:0; }
-  .filename { color:var(--muted); font-size:14px; margin-top:8px; word-break:break-all; }
-  button#convert { width:100%; padding:18px 12px; font-size:19px; font-weight:700;
-    background:var(--accent); color:var(--accent-fg); border:0; border-radius:12px;
-    cursor:pointer; }
-  button#convert:disabled { opacity:.4; cursor:default; }
-  pre#report { white-space:pre-wrap; word-break:break-word; background:#101018;
-    border:1px solid var(--border); border-radius:10px; padding:12px;
-    font-size:14px; margin:12px 0 0; display:none; }
-  #status { margin-top:12px; font-size:15px; color:var(--muted); white-space:pre-wrap; }
-  #status.error { color:#ff8a8a; }
-  .lang { display:flex; align-items:center; gap:8px; }
+  input[type=file]#cover { position:static; width:100%; height:auto;
+    opacity:1; padding:10px; font-size:15px; color:var(--fg);
+    background:var(--field); border:1px dashed var(--border);
+    border-radius:11px; }
+  .filename { color:var(--muted); font-size:14px; margin-top:9px;
+              word-break:break-all; }
+  button#convert { width:100%; padding:19px 12px; font-size:19px;
+    font-weight:700; background:var(--accent); color:var(--accent-fg);
+    border:0; border-radius:13px; cursor:pointer;
+    box-shadow:0 4px 16px rgba(240,180,60,.35); }
+  button#convert:active:not(:disabled) { filter:brightness(1.12); }
+  button#convert:disabled { opacity:.4; cursor:default; box-shadow:none; }
+  pre#report { white-space:pre-wrap; word-break:break-word;
+    background:var(--field); border:1px solid var(--border);
+    border-radius:11px; padding:13px; font-size:14.5px; line-height:1.55;
+    margin:0; font-family:inherit; }
+  #status { margin-top:13px; font-size:15px; color:var(--muted);
+            white-space:pre-wrap; }
+  #status.error { color:var(--error); }
+  #status.ok { color:var(--ok); }
+  progress#progress { width:100%; height:10px; margin-top:13px;
+    appearance:none; border:0; border-radius:6px; overflow:hidden;
+    background:var(--field); }
+  progress#progress::-webkit-progress-bar { background:var(--field); }
+  progress#progress::-webkit-progress-value { background:var(--accent);
+    border-radius:6px; transition:width .15s ease; }
+  progress#progress::-moz-progress-bar { background:var(--accent); }
+  .lang { display:flex; align-items:center; gap:8px; padding-top:10px; }
   .lang select { width:auto; padding:9px 10px; font-size:15px; }
-  details { margin-top:14px; color:var(--muted); font-size:14px; }
+  details { margin-top:16px; color:var(--muted); font-size:14px; }
+  details summary { cursor:pointer; padding:6px 0; }
   details label { margin-top:10px; }
-  .hint { color:var(--muted); font-size:14px; margin-top:10px; }
+  .hint { color:var(--muted); font-size:14px; margin-top:11px; }
+  .checkrow { display:flex; align-items:center; gap:10px; font-size:16px;
+              color:var(--fg); margin-top:16px; cursor:pointer; }
+  .checkrow input { width:23px; height:23px; flex:none; margin:0; }
+  @media (max-width:420px) {
+    main { padding:14px 10px 40px; }
+    section { padding:15px; border-radius:14px; }
+    h1 { font-size:24px; }
+    header { flex-wrap:wrap; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    progress#progress::-webkit-progress-value { transition:none; }
+  }
 </style>
 </head>
 <body>
@@ -67,6 +118,7 @@
     <label class="filebtn" for="gamefile" data-i18n="choose"></label>
     <input type="file" id="gamefile" accept=".zip,.html,.htm,application/zip,text/html">
     <div class="filename" id="filename"></div>
+    <h3 data-i18n="report"></h3>
     <pre id="report"></pre>
   </section>
 
@@ -90,8 +142,8 @@
       <option value="launcher"></option>
       <option value="gamepad"></option>
     </select>
-    <label style="display:flex;align-items:center;gap:10px;font-size:16px;color:var(--fg);margin-top:14px">
-      <input type="checkbox" id="mouse" style="width:22px;height:22px;flex:none">
+    <label class="checkrow">
+      <input type="checkbox" id="mouse">
       <span data-i18n="mouseCheck"></span>
     </label>
     <label for="genre" data-i18n="genre"></label>
@@ -101,7 +153,7 @@
     <label for="description" data-i18n="description"></label>
     <textarea id="description"></textarea>
     <label for="cover" data-i18n="cover"></label>
-    <input type="file" id="cover" accept="image/png,image/jpeg" style="position:static;width:auto;height:auto;opacity:1">
+    <input type="file" id="cover" accept="image/png,image/jpeg">
     <details>
       <summary data-i18n="advanced"></summary>
       <label for="runtimeurl" data-i18n="runtimeUrl"></label>
@@ -113,18 +165,24 @@
   <section>
     <h2 data-i18n="step3"></h2>
     <button id="convert" disabled data-i18n="convert"></button>
-    <div id="status"></div>
+    <progress id="progress" max="100" value="0" hidden></progress>
+    <div id="status" role="status" aria-live="polite"></div>
     <p class="hint" data-i18n="installHint"></p>
   </section>
 </main>
 <script>
 "use strict";
 /* === CORE START === (pure logic, no DOM — also tested under Node) */
-const APP_VERSION = "1.2.2";
+const APP_VERSION = "1.3.0";
 const QUIXJS_VERSION = "0.7.0";
 const QUIXJS_URL = "https://github.com/lowlevel-1989/quixjs/releases/download/" +
   QUIXJS_VERSION + "/quixjs-" + QUIXJS_VERSION + "-linux-aarch64.tar.gz";
 const QUIXJS_SOURCE = "https://github.com/lowlevel-1989/quixjs";
+/* Anti zip-bomb limits (same as the desktop app): generous for HTML
+   games — the R36S has 1 GB of RAM and the report already warns above
+   250 MB — but a malicious/corrupt archive cannot exhaust the phone's
+   RAM/disk while extracting. */
+const LIMITS = { maxExtractBytes: 2 * 1024 ** 3, maxExtractEntries: 50000 };
 const GENRES = ["action","adventure","arcade","casino/card","fps","platformer",
   "puzzle","racing","rhythm","rpg","simulation","sports","strategy",
   "visual novel","other"];
@@ -161,6 +219,8 @@ const STR = {
     descDefault:"{title} (HTML5 game) for the R36S.",
     instText:"Ready to play: the game is already inside the port. Install it with PortMaster (autoinstall folder).",
     unknownDev:"Unknown", warningsTitle:"Compatibility warnings",
+    archiveTooLarge:"That archive expands to more than {limit} uncompressed, which is far beyond any HTML game for the R36S, so it was not extracted (zip-bomb protection).",
+    archiveTooMany:"That archive has more than {limit} files, which is far beyond any HTML game for the R36S, so it was not extracted (zip-bomb protection).",
     saveNote:"Saves folder (localStorage and game files).\n",
     actions:["Up","Down","Left","Right","Confirm","Cancel","Action Z","Action X"]
   },
@@ -189,6 +249,8 @@ const STR = {
     descDefault:"{title} (jogo HTML5) para o R36S.",
     instText:"Pronto para jogar: o jogo já vai dentro do port. Instale pelo PortMaster (pasta autoinstall).",
     unknownDev:"Desconhecido", warningsTitle:"Avisos de compatibilidade",
+    archiveTooLarge:"Esse arquivo expande para mais de {limit} descomprimidos, muito além de qualquer jogo HTML para o R36S, então ele não foi extraído (proteção contra zip-bomb).",
+    archiveTooMany:"Esse arquivo tem mais de {limit} arquivos, muito além de qualquer jogo HTML para o R36S, então ele não foi extraído (proteção contra zip-bomb).",
     saveNote:"Pasta de saves (localStorage e arquivos do jogo).\n",
     actions:["Cima","Baixo","Esquerda","Direita","Confirmar","Cancelar","Acao Z","Acao X"]
   }
@@ -225,19 +287,62 @@ function crc32(data) {
   for (let i = 0; i < data.length; i++) c = CRC_TABLE[(c ^ data[i]) & 0xFF] ^ (c >>> 8);
   return (c ^ 0xFFFFFFFF) >>> 0;
 }
-async function streamTransform(data, transform) {
+function checkArchiveLimits(count, totalBytes, lang) {
+  const S = STR[lang] || STR.en;
+  if (count > LIMITS.maxExtractEntries)
+    throw new Error(fmt(S.archiveTooMany,
+                        { limit: LIMITS.maxExtractEntries.toLocaleString("en-US") }));
+  if (totalBytes > LIMITS.maxExtractBytes)
+    throw new Error(fmt(S.archiveTooLarge,
+                        { limit: humanSize(LIMITS.maxExtractBytes) }));
+}
+async function streamTransform(data, transform, maxBytes, overflowError) {
+  // Reads chunk by chunk and aborts past maxBytes, so a zip/gzip bomb
+  // never materializes in memory (declared sizes can lie).
   const stream = new Blob([data]).stream().pipeThrough(transform);
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+  const reader = stream.getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (maxBytes != null && total > maxBytes) {
+      try { await reader.cancel(); } catch (e) {}
+      throw overflowError || new Error("Decompressed data too large");
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const c of chunks) { out.set(c, at); at += c.length; }
+  return out;
 }
-async function inflateRaw(data) {
+async function inflateRaw(data, maxBytes) {
   if (typeof DecompressionStream === "undefined")
     throw new Error("DecompressionStream not available in this browser");
-  return streamTransform(data, new DecompressionStream("deflate-raw"));
+  return streamTransform(data, new DecompressionStream("deflate-raw"),
+                         maxBytes,
+                         new Error("Corrupt zip (size mismatch)"));
 }
-async function gunzip(data) {
+async function gunzip(data, lang) {
   if (typeof DecompressionStream === "undefined")
     throw new Error("DecompressionStream not available in this browser");
-  return streamTransform(data, new DecompressionStream("gzip"));
+  const S = STR[lang] || STR.en;
+  return streamTransform(data, new DecompressionStream("gzip"),
+                         LIMITS.maxExtractBytes,
+                         new Error(fmt(S.archiveTooLarge,
+                                       { limit: humanSize(LIMITS.maxExtractBytes) })));
+}
+/* Zip entry names without the UTF-8 flag (bit 11) are CP437, like
+   Python's zipfile decodes them (old Windows zips: café.js etc.). */
+const CP437_HIGH = "ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■\u00a0";
+function decodeZipName(nameBytes, flags) {
+  if (flags & 0x0800) return dec.decode(nameBytes);   // UTF-8 flag
+  let out = "";
+  for (const b of nameBytes)
+    out += b < 0x80 ? String.fromCharCode(b) : CP437_HIGH[b - 0x80];
+  return out;
 }
 async function deflateRaw(data) {
   if (typeof CompressionStream === "undefined") return null;
@@ -245,7 +350,7 @@ async function deflateRaw(data) {
   catch (e) { return null; }
 }
 /* ---- ZIP reading (store + deflate) ---- */
-async function readZip(buf) {
+async function readZip(buf, lang) {
   const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let eocd = -1;
@@ -253,45 +358,93 @@ async function readZip(buf) {
     if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
   }
   if (eocd < 0) throw new Error("Not a valid .zip file");
-  const count = dv.getUint16(eocd + 10, true);
+  let count = dv.getUint16(eocd + 10, true);
   let off = dv.getUint32(eocd + 16, true);
-  const files = new Map();
+  if (count === 0xFFFF || off === 0xFFFFFFFF ||
+      dv.getUint32(eocd + 12, true) === 0xFFFFFFFF) {
+    // zip64: real values live in the zip64 end-of-central-directory,
+    // pointed to by the locator right before the plain EOCD
+    const loc = eocd - 20;
+    if (loc < 0 || dv.getUint32(loc, true) !== 0x07064b50)
+      throw new Error("Corrupt zip (zip64 locator)");
+    const z64 = Number(dv.getBigUint64(loc + 8, true));
+    if (z64 + 56 > bytes.length || dv.getUint32(z64, true) !== 0x06064b50)
+      throw new Error("Corrupt zip (zip64 directory)");
+    count = Number(dv.getBigUint64(z64 + 32, true));
+    off = Number(dv.getBigUint64(z64 + 48, true));
+  }
+  checkArchiveLimits(count, 0, lang);
+  // First pass over the central directory: collect entries and check
+  // the declared uncompressed total BEFORE inflating anything.
+  const entries = [];
+  let declaredTotal = 0;
   for (let n = 0; n < count; n++) {
     if (off + 46 > bytes.length || dv.getUint32(off, true) !== 0x02014b50)
       throw new Error("Corrupt zip (central directory)");
+    const flags = dv.getUint16(off + 8, true);
     const method = dv.getUint16(off + 10, true);
     const crcExpected = dv.getUint32(off + 16, true);
-    const compSize = dv.getUint32(off + 20, true);
-    const rawSize = dv.getUint32(off + 24, true);
+    let compSize = dv.getUint32(off + 20, true);
+    let rawSize = dv.getUint32(off + 24, true);
     const nameLen = dv.getUint16(off + 28, true);
     const extraLen = dv.getUint16(off + 30, true);
     const commentLen = dv.getUint16(off + 32, true);
-    const localOff = dv.getUint32(off + 42, true);
-    if (off + 46 + nameLen > bytes.length) throw new Error("Corrupt zip (central directory)");
-    const rawName = dec.decode(bytes.subarray(off + 46, off + 46 + nameLen)).replace(/\\/g, "/");
+    let localOff = dv.getUint32(off + 42, true);
+    if (off + 46 + nameLen + extraLen > bytes.length)
+      throw new Error("Corrupt zip (central directory)");
+    const rawName = decodeZipName(
+      bytes.subarray(off + 46, off + 46 + nameLen), flags)
+      .replace(/\\/g, "/");
+    // zip64 extra field (0x0001): 8-byte values, in order, only for the
+    // fields holding the 0xFFFFFFFF sentinel
+    let xp = off + 46 + nameLen;
+    const xEnd = xp + extraLen;
+    while (xp + 4 <= xEnd) {
+      const tag = dv.getUint16(xp, true), size = dv.getUint16(xp + 2, true);
+      if (tag === 0x0001) {
+        let p = xp + 4;
+        if (rawSize === 0xFFFFFFFF) { rawSize = Number(dv.getBigUint64(p, true)); p += 8; }
+        if (compSize === 0xFFFFFFFF) { compSize = Number(dv.getBigUint64(p, true)); p += 8; }
+        if (localOff === 0xFFFFFFFF) { localOff = Number(dv.getBigUint64(p, true)); p += 8; }
+      }
+      xp += 4 + size;
+    }
     off += 46 + nameLen + extraLen + commentLen;
     if (rawName.endsWith("/")) continue;          // directory entry
     const name = normPath(rawName);   // zip slip: ../../evil vira evil
     if (!name) continue;
-    if (localOff + 30 > bytes.length || dv.getUint32(localOff, true) !== 0x04034b50)
+    declaredTotal += rawSize;
+    checkArchiveLimits(count, declaredTotal, lang);
+    entries.push({ name, method, crcExpected, compSize, rawSize, localOff });
+  }
+  const files = new Map();
+  let total = 0;
+  for (const e of entries) {
+    if (e.localOff + 30 > bytes.length ||
+        dv.getUint32(e.localOff, true) !== 0x04034b50)
       throw new Error("Corrupt zip (local header)");
-    const lNameLen = dv.getUint16(localOff + 26, true);
-    const lExtraLen = dv.getUint16(localOff + 28, true);
-    const dataStart = localOff + 30 + lNameLen + lExtraLen;
-    const comp = bytes.subarray(dataStart, dataStart + compSize);
+    const lNameLen = dv.getUint16(e.localOff + 26, true);
+    const lExtraLen = dv.getUint16(e.localOff + 28, true);
+    const dataStart = e.localOff + 30 + lNameLen + lExtraLen;
+    const comp = bytes.subarray(dataStart, dataStart + e.compSize);
     let data;
-    if (method === 0) data = new Uint8Array(comp);
-    else if (method === 8) data = await inflateRaw(comp);
-    else throw new Error("Unsupported zip compression method " + method + " (" + name + ")");
-    if (data.length !== rawSize || crc32(data) !== crcExpected)
-      throw new Error("Corrupt zip (CRC mismatch in " + name + ")");
-    files.set(name, data);
+    if (e.method === 0) data = new Uint8Array(comp);
+    else if (e.method === 8) data = await inflateRaw(comp, e.rawSize);
+    else throw new Error("Unsupported zip compression method " + e.method + " (" + e.name + ")");
+    total += data.length;
+    checkArchiveLimits(count, total, lang);
+    if (data.length !== e.rawSize || crc32(data) !== e.crcExpected)
+      throw new Error("Corrupt zip (CRC mismatch in " + e.name + ")");
+    files.set(e.name, data);
   }
   return files;
 }
 /* ---- ZIP writing (deflate when possible, store fallback; exec bits kept) ---- */
 const STORE_EXT = /\.(png|jpe?g|gif|webp|zip|gz|mp3|ogg|mp4|webm|wasm)$/i;
-async function writeZip(entries, onProgress) {
+async function writeZip(entries, onProgress, lang) {
+  checkArchiveLimits(entries.length,
+                     entries.reduce((a, e) => a + (e.data ? e.data.length : 0), 0),
+                     lang);
   if (entries.length > 65535)
     throw new Error("Too many files for a zip without zip64 (" + entries.length + ")");
   const chunks = [], central = [];
@@ -351,7 +504,7 @@ async function writeZip(entries, onProgress) {
                   { type: "application/zip" });
 }
 /* ---- TAR parsing (ustar + GNU longname + pax path) ---- */
-function parseTar(bytes) {
+function parseTar(bytes, lang) {
   const files = new Map();
   let off = 0, longName = null, paxPath = null;
   const readStr = (start, len) => {
@@ -368,14 +521,23 @@ function parseTar(bytes) {
     const s = readStr(start, len).trim();
     return s ? parseInt(s, 8) : 0;
   };
+  let entryCount = 0, totalSize = 0;
   while (off + 512 <= bytes.length) {
     if (bytes.subarray(off, off + 512).every(b => b === 0)) break;
+    entryCount++;
+    checkArchiveLimits(entryCount, totalSize, lang);
     let name = readStr(off, 100);
     const prefix = readStr(off + 345, 155);
     if (prefix) name = prefix + "/" + name;
     const size = readNum(off + 124, 12);
     const type = String.fromCharCode(bytes[off + 156] || 48);
     const dataStart = off + 512;
+    if (type === "0" || type === "\0" || type === "") {
+      totalSize += size;
+      checkArchiveLimits(entryCount, totalSize, lang);
+      if (dataStart + size > bytes.length)
+        throw new Error("Corrupt tar (truncated file data)");
+    }
     const data = bytes.subarray(dataStart, dataStart + size);
     if (type === "L") longName = dec.decode(data).replace(/\0.*$/s, "");
     else if (type === "x") {
@@ -383,6 +545,9 @@ function parseTar(bytes) {
       if (m) paxPath = m[1];
     } else if (type === "0" || type === "\0" || type === "") {
       files.set(paxPath || longName || name, new Uint8Array(data));
+      longName = null; paxPath = null;
+    } else {
+      // directory/other entry consumes any pending long name
       longName = null; paxPath = null;
     }
     off = dataStart + Math.ceil(size / 512) * 512;
@@ -1747,6 +1912,8 @@ function concatBytes(parts) {
 }
 /* ---- Build the port zip entries ---- */
 function buildPortEntries(info, opts, runtimeTarFiles, screenshot, cover) {
+  checkArchiveLimits(info.fileCount || 0, info.totalSize || 0,
+                     (opts && opts.lang) || "en");
   const lang = opts.lang === "pt" ? "pt" : "en";
   const S = STR[lang];
   const title = safeTitle(opts.title || info.title, S.myGame);
@@ -1818,8 +1985,38 @@ function buildPortEntries(info, opts, runtimeTarFiles, screenshot, cover) {
   add(portname + "/README.md", readmeMd(info, o, title, portname, lang));
   return { entries, title, portname };
 }
+/* Saving the generated port zip. In the Android app (WebView), an
+   injected window.AndroidBridge.saveBase64(filename, base64) receives
+   the zip instead of a blob download (WebViews cannot download blobs
+   by themselves). Without the bridge, the classic <a download> path
+   runs unchanged. Returns "bridge" or "download". */
+async function savePortZip(blob, filename, env) {
+  env = env || {};
+  const bridge = env.bridge !== undefined ? env.bridge
+    : (typeof globalThis !== "undefined" ? globalThis.AndroidBridge
+                                         : undefined);
+  if (bridge && typeof bridge.saveBase64 === "function") {
+    const buf = new Uint8Array(await blob.arrayBuffer());
+    let bin = "";
+    for (let i = 0; i < buf.length; i += 0x8000)
+      bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+    await bridge.saveBase64(filename, btoa(bin));
+    return "bridge";
+  }
+  const doc = env.document || document;
+  const urlApi = env.URL || URL;
+  const setT = env.setTimeout || setTimeout;
+  const a = doc.createElement("a");
+  a.href = urlApi.createObjectURL(blob);
+  a.download = filename;
+  doc.body.appendChild(a);
+  a.click();
+  setT(() => { urlApi.revokeObjectURL(a.href); a.remove(); }, 4000);
+  return "download";
+}
 const HTML2R36S = { APP_VERSION, QUIXJS_VERSION, QUIXJS_URL, GENRES, GENRE_LABELS,
-  STR, crc32, readZip, writeZip, parseTar, gunzip, runtimeEntries,
+  STR, LIMITS, crc32, readZip, writeZip, parseTar, gunzip, runtimeEntries,
+  decodeZipName, checkArchiveLimits, savePortZip,
   analyzeGame, describe, controlsJs, mouseJs, launcherScript, portToml, portJson,
   gameinfoXml, readmeMd, pngPlaceholder, buildPortEntries, slugify, safeTitle,
   humanSize };
@@ -1852,6 +2049,10 @@ const UI = {
     downloadingRuntime: "Embedded runtime failed; downloading it…",
     packing: "Packing the port zip… ({done}/{total})",
     done: "✔ Port created: {name} ({size}). Check your downloads.",
+    doneSaved: "✔ Port created and saved: {name} ({size}).",
+    report: "Compatibility report",
+    noFile: "No game selected yet.",
+    emptyReport: "Pick the game .zip or .html above and the compatibility report will show up here.",
     noDecompress: "This browser does not support DecompressionStream, which is needed to unzip the game and the runtime. Use a recent Chrome, Edge, Firefox or Safari (16.4+).",
     error: "Error: {message}"
   },
@@ -1877,17 +2078,32 @@ const UI = {
     downloadingRuntime: "Runtime embutido falhou; baixando…",
     packing: "Empacotando o zip do port… ({done}/{total})",
     done: "✔ Port criado: {name} ({size}). Veja seus downloads.",
+    doneSaved: "✔ Port criado e salvo: {name} ({size}).",
+    report: "Relatório de compatibilidade",
+    noFile: "Nenhum jogo selecionado ainda.",
+    emptyReport: "Escolha o .zip ou .html do jogo acima e o relatório de compatibilidade aparece aqui.",
     noDecompress: "Este navegador não suporta DecompressionStream, necessário para descompactar o jogo e o runtime. Use um Chrome, Edge, Firefox ou Safari recente (16.4+).",
     error: "Erro: {message}"
   }
 };
 let lang = "en", info = null, gameFileName = "", coverData = null, lastFiles = null;
+let analyzingFile = false, converting = false, fileGen = 0;
+function refreshConvert() {
+  $("convert").disabled = !info || analyzingFile || converting;
+}
+function setProgress(fraction) {   // null = indeterminate, -1 = hide
+  const bar = $("progress");
+  if (fraction === -1) { bar.hidden = true; bar.value = 0; return; }
+  bar.hidden = false;
+  if (fraction === null) bar.removeAttribute("value");
+  else bar.value = Math.round(fraction * 100);
+}
 const $ = id => document.getElementById(id);
 const t = (key, o) => (UI[lang][key] || key).replace(/\{(\w+)\}/g,
   (m, k) => (o && k in o) ? o[k] : m);
-function setStatus(msg, isError) {
+function setStatus(msg, kind) {
   $("status").textContent = msg || "";
-  $("status").className = isError ? "error" : "";
+  $("status").className = kind === true ? "error" : (kind || "");
 }
 function applyLang() {
   document.documentElement.lang = lang === "pt" ? "pt-BR" : "en";
@@ -1906,12 +2122,12 @@ function applyLang() {
     genreSel.appendChild(opt);
   }
   genreSel.value = prev;
-  if (info) showReport();
+  showReport();
 }
 function showReport() {
-  const r = $("report");
-  r.style.display = "block";
-  r.textContent = HTML2R36S.describe(info, lang);
+  $("report").textContent = info
+    ? HTML2R36S.describe(info, lang) : t("emptyReport");
+  if (!gameFileName) $("filename").textContent = t("noFile");
 }
 $("lang").addEventListener("change", e => {
   lang = e.target.value;
@@ -1931,15 +2147,19 @@ if (typeof DecompressionStream === "undefined") setStatus(t("noDecompress"), tru
 $("gamefile").addEventListener("change", async e => {
   const file = e.target.files[0];
   if (!file) return;
+  const gen = ++fileGen;   // a slower earlier file must not win the race
   gameFileName = file.name;
   $("filename").textContent = file.name + " (" + HTML2R36S.humanSize(file.size) + ")";
   setStatus(t("reading"));
-  $("convert").disabled = true;
+  setProgress(null);
+  analyzingFile = true;
+  refreshConvert();
   try {
     const buf = new Uint8Array(await file.arrayBuffer());
     let files;
     if (/\.html?$/i.test(file.name)) files = new Map([[file.name, buf]]);
-    else files = await HTML2R36S.readZip(buf);
+    else files = await HTML2R36S.readZip(buf, lang);
+    if (gen !== fileGen) return;
     lastFiles = files;
     info = HTML2R36S.analyzeGame(files, file.name, lang);
     portnameManual = false;
@@ -1949,11 +2169,17 @@ $("gamefile").addEventListener("change", async e => {
     $("height").value = info.height;
     showReport();
     setStatus("");
-    $("convert").disabled = false;
   } catch (err) {
+    if (gen !== fileGen) return;
     info = null; lastFiles = null;
-    $("report").style.display = "none";
+    showReport();
     setStatus(t("error", { message: err.message }), true);
+  } finally {
+    if (gen === fileGen) {
+      analyzingFile = false;
+      setProgress(-1);
+      refreshConvert();
+    }
   }
 });
 let portnameManual = false;
@@ -2008,7 +2234,7 @@ async function getRuntime() {
     const bin = atob(b64);
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    const parsed = HTML2R36S.parseTar(await HTML2R36S.gunzip(bytes));
+    const parsed = HTML2R36S.parseTar(await HTML2R36S.gunzip(bytes, lang), lang);
     if (![...parsed.keys()].some(p => p.endsWith("/quixjs")))
       throw new Error("embedded runtime invalid");
     runtimeCache = parsed;
@@ -2017,7 +2243,7 @@ async function getRuntime() {
     const resp = await fetch($("runtimeurl").value.trim());
     if (!resp.ok) throw new Error("runtime download failed: HTTP " + resp.status);
     const bytes = new Uint8Array(await resp.arrayBuffer());
-    const parsed = HTML2R36S.parseTar(await HTML2R36S.gunzip(bytes));
+    const parsed = HTML2R36S.parseTar(await HTML2R36S.gunzip(bytes, lang), lang);
     if (![...parsed.keys()].some(p => p.endsWith("/quixjs")))
       throw new Error("downloaded runtime has no quixjs binary");
     runtimeCache = parsed;
@@ -2025,8 +2251,10 @@ async function getRuntime() {
   return runtimeCache;
 }
 $("convert").addEventListener("click", async () => {
-  if (!info) return;
-  $("convert").disabled = true;
+  if (!info || converting || analyzingFile) return;
+  converting = true;
+  refreshConvert();
+  setProgress(null);
   try {
     const opts = {
       lang, title: $("title").value, portname: $("portname").value,
@@ -2046,21 +2274,23 @@ $("convert").addEventListener("click", async () => {
     const { entries, portname } =
       HTML2R36S.buildPortEntries(myInfo, opts, runtime, shot, myCover);
     const blob = await HTML2R36S.writeZip(entries, (done, total) => {
+      setProgress(total ? done / total : null);
       if (done === total || done % 10 === 0)
         setStatus(t("packing", { done, total }));
-    });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = portname + ".zip";
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
-    setStatus(t("done", { name: portname + ".zip",
-                          size: HTML2R36S.humanSize(blob.size) }));
+    }, lang);
+    // Android app: hand the zip to the native bridge when present;
+    // plain browsers keep the classic blob download.
+    const how = await HTML2R36S.savePortZip(blob, portname + ".zip");
+    setProgress(1);
+    setStatus(t(how === "bridge" ? "doneSaved" : "done",
+                { name: portname + ".zip",
+                  size: HTML2R36S.humanSize(blob.size) }), "ok");
   } catch (err) {
+    setProgress(-1);
     setStatus(t("error", { message: err.message }), true);
   } finally {
-    $("convert").disabled = false;
+    converting = false;
+    refreshConvert();
   }
 });
 </script>

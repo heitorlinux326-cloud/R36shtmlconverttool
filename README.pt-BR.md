@@ -13,11 +13,23 @@ OpenGL ES 2, sem navegador e sem X11), embutido em cada port gerado —
 o mesmo runtime dos ports oficiais de RPG Maker MV/MZ, Construct,
 GDevelop, Phaser, PixiJS e three.js do PortMaster.
 
+## Downloads
+
+Na [release mais recente](https://github.com/heitorlinux326-cloud/R36shtmlconverttool/releases/latest):
+
+| Plataforma | Arquivo |
+|---|---|
+| Linux (qualquer distro) | `HTML2R36S-1.3.0-x86_64.AppImage` |
+| Linux (Debian/Ubuntu) | `html2r36s_1.3.0_amd64.deb` — novo na 1.3.0 |
+| Windows | `HTML2R36S-1.3.0-windows-x64.exe` ou `HTML2R36S-1.3.0-windows-x64.msi` (instalador, novo na 1.3.0) |
+| Android | `HTML2R36S-1.3.0.apk` — novo na 1.3.0 |
+| Qualquer celular/navegador | `HTML2R36S-mobile.html` (arquivo único offline) |
+
 ## Como usar o conversor
 
 ```bash
-chmod +x HTML2R36S-1.2.2-x86_64.AppImage
-./HTML2R36S-1.2.2-x86_64.AppImage
+chmod +x HTML2R36S-1.3.0-x86_64.AppImage
+./HTML2R36S-1.3.0-x86_64.AppImage
 ```
 
 1. Selecione a **pasta do jogo**, um **.zip** (ex.: export HTML5 do itch.io)
@@ -29,16 +41,16 @@ chmod +x HTML2R36S-1.2.2-x86_64.AppImage
 Também funciona por linha de comando:
 
 ```bash
-./HTML2R36S-1.2.2-x86_64.AppImage ~/jogos/meu-jogo --fps 30 -o meujogo.zip
-./HTML2R36S-1.2.2-x86_64.AppImage jogo.zip --analyze-only   # só o relatório
-./HTML2R36S-1.2.2-x86_64.AppImage --help
+./HTML2R36S-1.3.0-x86_64.AppImage ~/jogos/meu-jogo --fps 30 -o meujogo.zip
+./HTML2R36S-1.3.0-x86_64.AppImage jogo.zip --analyze-only   # só o relatório
+./HTML2R36S-1.3.0-x86_64.AppImage --help
 ```
 
 A interface é em inglês por padrão; use o seletor de idioma no
 cabeçalho da janela ou `--lang pt` para português brasileiro.
 
 > Se o AppImage não abrir com dois cliques, rode pelo terminal. Em distros
-> sem FUSE, use `./HTML2R36S-1.2.2-x86_64.AppImage --appimage-extract-and-run`.
+> sem FUSE, use `./HTML2R36S-1.3.0-x86_64.AppImage --appimage-extract-and-run`.
 
 ## Como instalar o port no R36S
 
@@ -103,6 +115,16 @@ da pasta do port.
 > setinha do cursor é desenhada no próprio canvas do jogo. As
 > coordenadas também batem com engines que convertem a partir de
 > pageX/tamanho CSS (ex.: GDevelop).
+>
+> A 1.3.0 traz interface redesenhada no Linux (GTK4), no Windows e
+> no mobile — seções agrupadas, relatório de compatibilidade legível
+> com estado vazio amigável, status/progresso claros — e novos
+> pacotes Android (.apk), Debian/Ubuntu (.deb) e instalador do
+> Windows (.msi). Também protege a extração contra zip-bombs
+> (limite de 2 GiB / 50.000 arquivos com erro amigável), decodifica
+> nomes CP437 de zips antigos do Windows no mobile, lê arquivos
+> zip64 no mobile e corrige a janela do Windows travando ao analisar
+> jogos grandes e a troca de idioma no meio da conversão.
 >
 > A 1.2.2 é uma versão de correções de uma auditoria completa: os
 > eventos de teclado agora chegam a canvas/body/document/window

@@ -1,0 +1,21 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: HTML2R36S
+Source: https://github.com/heitorlinux326-cloud/R36shtmlconverttool
+
+Files: *
+Copyright: Heitor
+License: GPL-3.0
+
+Files: usr/lib/html2r36s/assets/runtime-aarch64/*
+Copyright: lowlevel-1989 and contributors (quixjs runtime)
+License: GPL-3.0
+Comment: The bundled quixjs aarch64 runtime keeps its own license texts in
+ usr/lib/html2r36s/assets/runtime-aarch64/licenses/.
+
+License: GPL-3.0
+ This program is free software: you can redistribute it and/or modify
+ it under the terms of the GNU General Public License as published by
+ the Free Software Foundation, version 3 of the License.
+ .
+ On Debian systems, the full text of the GNU General Public License
+ version 3 can be found in /usr/share/common-licenses/GPL-3.
